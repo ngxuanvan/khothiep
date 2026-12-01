@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
+import { weddingTemplates } from "@/lib/templates";
 
 type TemplateCategory = "all" | "traditional" | "modern" | "elegant";
 
@@ -30,80 +32,52 @@ const categories: { id: TemplateCategory; label: string }[] = [
   { id: "elegant", label: "Thanh lịch" },
 ];
 
-const samples: SampleTemplate[] = [
-  {
-    id: "moc",
-    name: "Mộc",
-    category: "traditional",
-    categoryLabel: "Truyền thống đương đại",
-    badge: "FREE",
-    image: "/images/cuoi-nha-co.webp",
-    alt: "Cặp đôi Việt Nam trong áo dài cưới trước ngôi nhà gỗ",
-    couple: "Minh Khôi & Bảo Ngọc",
-    ceremony: "Lễ Vu Quy & Thành Hôn",
-    dateSolar: "20 · 12 · 2026",
-    dateLunar: "12 tháng 11 năm Bính Ngọ",
-    venue: "Tư gia Nhà Gái · Quận 3, TP.HCM",
-    description:
-      "Tĩnh, trang trọng và giàu chất liệu Việt. Phù hợp lễ gia tiên, vu quy và thành hôn.",
-    accentBg: "bg-amber-50",
-    accentText: "text-amber-900",
-  },
-  {
-    id: "nhip",
-    name: "Nhịp",
+const samplePresentation: Record<
+  string,
+  Pick<SampleTemplate, "category" | "categoryLabel" | "accentBg" | "accentText">
+> = {
+  "tinh-yeu-toi-gian": {
     category: "modern",
     categoryLabel: "Tối giản hiện đại",
-    badge: "FREE",
-    image: "/images/cuoi-hien-dai.webp",
-    alt: "Cặp đôi trong trang phục cưới tối giản tại công trình hiện đại",
-    couple: "Gia Huy & Thảo Vy",
-    ceremony: "Tiệc Cưới Thành Thị",
-    dateSolar: "08 · 01 · 2027",
-    dateLunar: "01 tháng 12 năm Bính Ngọ",
-    venue: "Gem Center · Quận 1, TP.HCM",
-    description:
-      "Khoảng trắng rộng, chữ rõ và nhịp cuộn gọn. Dành cho tiệc cưới thành thị hiện đại.",
     accentBg: "bg-slate-50",
     accentText: "text-slate-900",
   },
-  {
-    id: "duyen",
-    name: "Duyên",
+  "hoa-hong-ngot-ngao": {
     category: "elegant",
-    categoryLabel: "Thanh lịch ấm áp",
-    badge: "FREE",
-    image: "/images/thiep-giay.webp",
-    alt: "Bộ thiệp cưới giấy màu kem trên bàn gỗ sơn mài",
-    couple: "Đức Anh & Lan Phương",
-    ceremony: "Lễ Thành Hôn",
-    dateSolar: "14 · 02 · 2027",
-    dateLunar: "07 tháng Giêng năm Đinh Mùi",
-    venue: "Melia Hanoi · Hoàn Kiếm, Hà Nội",
-    description:
-      "Chất giấy kem, dải lụa và sắc đỏ điểm xuyết. Một lựa chọn mềm mại nhưng không cầu kỳ.",
+    categoryLabel: "Hoa lá lãng mạn",
     accentBg: "bg-rose-50",
     accentText: "text-rose-950",
   },
-  {
-    id: "an",
-    name: "An",
+  "do-son-truyen-thong": {
     category: "traditional",
-    categoryLabel: "Áo dài tinh khôi",
-    badge: "MỚI",
-    image: "/images/co-dau-ao-dai.webp",
-    alt: "Cô dâu Việt Nam trong áo dài trắng bên nền xanh trầm",
-    couple: "Quốc Bảo & Thanh Hà",
-    ceremony: "Lễ Tân Hôn",
-    dateSolar: "28 · 02 · 2027",
-    dateLunar: "21 tháng Giêng năm Đinh Mùi",
-    venue: "Trung tâm Tiệc cưới Hải Đăng · Hải Phòng",
-    description:
-      "Nhấn vào chân dung áo dài trắng thanh thoát, tôn vinh nét đẹp dịu dàng của lễ cưới Việt.",
-    accentBg: "bg-emerald-50/70",
-    accentText: "text-emerald-950",
+    categoryLabel: "Truyền thống Việt Nam",
+    accentBg: "bg-amber-50",
+    accentText: "text-amber-950",
   },
-];
+};
+
+const samples: SampleTemplate[] = weddingTemplates.map((template) => {
+  const presentation = samplePresentation[template.slug];
+  const venue = template.previewData.events.at(-1);
+
+  return {
+    id: template.slug,
+    name: template.name,
+    category: presentation.category,
+    categoryLabel: presentation.categoryLabel,
+    badge: template.tier,
+    image: template.thumbnail,
+    alt: template.thumbnailAlt,
+    couple: `${template.previewData.groom} & ${template.previewData.bride}`,
+    ceremony: template.previewData.ceremony,
+    dateSolar: template.previewData.dateLabel,
+    dateLunar: template.previewData.lunarDate,
+    venue: venue ? `${venue.venue} · ${venue.address}` : "Địa điểm sẽ cập nhật",
+    description: template.description,
+    accentBg: presentation.accentBg,
+    accentText: presentation.accentText,
+  };
+});
 
 export function InvitationShowcase() {
   const [activeCategory, setActiveCategory] = useState<TemplateCategory>("all");
@@ -165,7 +139,7 @@ export function InvitationShowcase() {
       </div>
 
       {/* Template cards grid */}
-      <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
         {filteredSamples.map((sample) => {
           const isSelected = sample.id === selected.id;
           return (
@@ -189,7 +163,7 @@ export function InvitationShowcase() {
                   src={sample.image}
                   alt={sample.alt}
                   fill
-                  sizes="(max-width: 768px) 50vw, 25vw"
+                  sizes="(max-width: 640px) 100vw, 33vw"
                   className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/0 to-black/15" />
@@ -276,16 +250,14 @@ export function InvitationShowcase() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              disabled
-              title="Trình chỉnh sửa thiệp sẽ mở ở Sprint 2"
-              className="inline-flex cursor-not-allowed items-center gap-2 rounded-full bg-brand-contrast px-5 py-2.5 text-sm font-semibold text-white"
+            <Link
+              href={`/mau-thiep/${selected.id}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-contrast px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-contrast-hover"
             >
-              <span>Tùy chỉnh mẫu ở Sprint 2</span>
-            </button>
+              <span>Xem chi tiết mẫu</span>
+            </Link>
             <span className="text-xs text-[#5f585c]">
-              Hiện tại bạn có thể thử chuyển các tab ngay trên khung điện thoại bên cạnh.
+              Trình chỉnh sửa thiệp sẽ được mở ở Sprint 3.
             </span>
           </div>
         </div>

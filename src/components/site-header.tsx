@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 
 const navigation = [
   { label: "Trang chủ", href: "/" },
-  { label: "Mẫu thiệp", href: "/#mau-noi-bat" },
+  { label: "Mẫu thiệp", href: "/mau-thiep" },
   { label: "Cách tạo", href: "/#cach-tao" },
   { label: "Tính năng", href: "/#tinh-nang" },
   { label: "Bảng giá", href: "/bang-gia" },
@@ -53,7 +53,7 @@ export function SiteHeader() {
   useEffect(() => {
     if (pathname !== "/") return;
 
-    const sectionIds = ["tinh-nang", "mau-noi-bat", "cach-tao"];
+    const sectionIds = ["tinh-nang", "cach-tao"];
     const elements = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -91,7 +91,9 @@ export function SiteHeader() {
   }, [pathname]);
 
   const currentHref =
-    pathname === "/bang-gia"
+    pathname.startsWith("/mau-thiep") || pathname.startsWith("/xem-truoc")
+      ? "/mau-thiep"
+      : pathname === "/bang-gia"
       ? "/bang-gia"
       : activeHash && pathname === "/"
         ? activeHash
@@ -182,7 +184,7 @@ export function SiteHeader() {
             </Link>
 
             <Link
-              href="/#mau-noi-bat"
+              href="/mau-thiep"
               className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-contrast px-5 text-[14.5px] font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_-8px_rgba(230,92,112,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-contrast-hover hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_12px_22px_-8px_rgba(230,92,112,0.72)] active:translate-y-0 active:scale-[0.97] sm:px-6"
             >
               <span>Chọn mẫu</span>

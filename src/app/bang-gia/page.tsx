@@ -247,7 +247,7 @@ export default function PricingPage() {
                 </p>
               </div>
               <Link
-                href="/#mau-noi-bat"
+                href="/mau-thiep"
                 className="text-sm font-semibold text-brand transition-colors hover:text-brand-hover"
               >
                 Xem các mẫu thiệp →

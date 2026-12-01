@@ -178,7 +178,7 @@ export default function Home() {
                 className="flex flex-wrap items-center gap-3 pt-1"
               >
                 <Link
-                  href="#mau-noi-bat"
+                  href="/mau-thiep"
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-contrast px-7 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(230,92,112,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-contrast-hover hover:shadow-[0_14px_28px_rgba(230,92,112,0.36)] active:translate-y-0"
                 >
                   <span>Xem mẫu thiệp</span>
@@ -580,7 +580,7 @@ export default function Home() {
               </p>
               <div className="mt-7">
                 <Link
-                  href="#mau-noi-bat"
+                  href="/mau-thiep"
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-contrast px-7 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(230,92,112,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-contrast-hover"
                 >
                   <span>Khám phá kho mẫu</span>

@@ -27,7 +27,7 @@ export function SiteFooter() {
             <h3 className="text-sm font-semibold text-[#1c171a]">Sản phẩm</h3>
             <ul className="mt-3.5 space-y-2.5 text-sm text-[#5f585c]">
               <li>
-                <Link href="/#mau-noi-bat" className="transition-colors hover:text-brand">
+                <Link href="/mau-thiep" className="transition-colors hover:text-brand">
                   Kho mẫu thiệp cưới
                 </Link>
               </li>
