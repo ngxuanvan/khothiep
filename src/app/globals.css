@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #E65C70;
+  --color-brand-hover: #D4455A;
+  --color-brand-deep: #B83347;
+  --color-brand-contrast: #C83E54;
+  --color-brand-contrast-hover: #B43348;
+}
+
+:root {
+  --zen-black: #1c171a;
+  --zen-muted: #5f585c;
+  --zen-sand: #fff7f1;
+  --zen-blush: #fff1f2;
+  --zen-cloud: #fbfbfb;
+  --zen-primary: #E65C70;
+  --zen-primary-strong: #D4455A;
+  --zen-primary-deep: #B83347;
+  --zen-primary-contrast: #C83E54;
+  --zen-primary-contrast-hover: #B43348;
+  --zen-border: rgba(28, 23, 26, 0.08);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: #ffffff;
+    color: var(--zen-black);
+  }
+
+  section[id] {
+    scroll-margin-top: 5rem;
+  }
+
+  body {
+    font-family: var(--font-text), -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--zen-black);
+    background-color: #ffffff;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button,
+  a,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--zen-primary);
+    outline-offset: 3px;
+  }
+}
+
+.font-signature {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.font-heading {
+  font-family: var(--font-text), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.text-gradient-rose {
+  background: linear-gradient(120deg, #E65C70 0%, #ED8B9A 50%, #D4455A 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    background-position: -150% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.shine-rose {
+  background:
+    linear-gradient(110deg, transparent 28%, rgba(255, 255, 255, 0.36) 50%, transparent 72%)
+      0 0 / 220% 100% no-repeat,
+    linear-gradient(135deg, #E65C70 0%, #D4455A 100%);
+  animation: shimmer-sweep 3.4s ease-in-out infinite;
+}
+
+.shine-rose:hover {
+  background:
+    linear-gradient(110deg, transparent 28%, rgba(255, 255, 255, 0.42) 50%, transparent 72%)
+      0 0 / 220% 100% no-repeat,
+    linear-gradient(135deg, #D4455A 0%, #B83347 100%);
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 5s ease-in-out infinite;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-rise] {
+    opacity: 0;
+    animation: rise-in 700ms var(--ease-out) forwards;
+    animation-delay: calc(var(--i, 0) * 85ms + 80ms);
+  }
+
+  .motion-ready [data-reveal] {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 650ms var(--ease-out), transform 750ms var(--ease-out);
+  }
+
+  .motion-ready [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
