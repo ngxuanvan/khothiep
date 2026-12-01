@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { weddingTemplates } from "@/lib/templates";
+import { getDemoInvitationData, weddingTemplates } from "@/lib/templates";
 
 type TemplateCategory = "all" | "traditional" | "modern" | "elegant";
 
@@ -58,7 +58,11 @@ const samplePresentation: Record<
 
 const samples: SampleTemplate[] = weddingTemplates.map((template) => {
   const presentation = samplePresentation[template.slug];
-  const venue = template.previewData.events.at(-1);
+  const demoData = getDemoInvitationData(template.slug);
+  if (!demoData) {
+    throw new Error(`Thiếu dữ liệu minh họa cho mẫu ${template.slug}`);
+  }
+  const venue = demoData.events.at(-1);
 
   return {
     id: template.slug,
@@ -68,10 +72,10 @@ const samples: SampleTemplate[] = weddingTemplates.map((template) => {
     badge: template.tier,
     image: template.thumbnail,
     alt: template.thumbnailAlt,
-    couple: `${template.previewData.groom} & ${template.previewData.bride}`,
-    ceremony: template.previewData.ceremony,
-    dateSolar: template.previewData.dateLabel,
-    dateLunar: template.previewData.lunarDate,
+    couple: `${demoData.groom} & ${demoData.bride}`,
+    ceremony: demoData.ceremony,
+    dateSolar: demoData.dateLabel,
+    dateLunar: demoData.lunarDate,
     venue: venue ? `${venue.venue} · ${venue.address}` : "Địa điểm sẽ cập nhật",
     description: template.description,
     accentBg: presentation.accentBg,

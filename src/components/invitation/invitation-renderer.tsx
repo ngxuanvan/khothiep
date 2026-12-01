@@ -1,11 +1,31 @@
 import Image from "next/image";
 import { Countdown } from "@/components/invitation/countdown";
 import { DemoRsvp, DemoWishForm } from "@/components/invitation/demo-interactions";
-import type { InvitationSection, WeddingTemplate } from "@/lib/templates";
+import type {
+  InvitationData,
+  InvitationSection,
+  WeddingTemplate,
+} from "@/lib/templates";
 import styles from "./invitation-renderer.module.css";
 
 interface InvitationRendererProps {
   template: WeddingTemplate;
+  invitationData: InvitationData;
+  mode?: "demo" | "editor";
+}
+
+function formatEventDate(date: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return date;
+
+  const [, year, month, day] = match;
+  const value = new Date(`${year}-${month}-${day}T12:00:00+07:00`);
+  const weekday = new Intl.DateTimeFormat("vi-VN", {
+    weekday: "long",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(value);
+
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${day}/${month}/${year}`;
 }
 
 function FloralSprig({ flip = false }: { flip?: boolean }) {
@@ -26,8 +46,7 @@ function FloralSprig({ flip = false }: { flip?: boolean }) {
   );
 }
 
-function MinimalHero({ template }: InvitationRendererProps) {
-  const data = template.previewData;
+function MinimalHero({ template, invitationData: data }: InvitationRendererProps) {
   return (
     <header className={styles.minimalHero}>
       <div className={styles.minimalHeroCopy}>
@@ -56,8 +75,7 @@ function MinimalHero({ template }: InvitationRendererProps) {
   );
 }
 
-function FloralHero({ template }: InvitationRendererProps) {
-  const data = template.previewData;
+function FloralHero({ template, invitationData: data }: InvitationRendererProps) {
   return (
     <header className={styles.floralHero}>
       <FloralSprig />
@@ -84,8 +102,7 @@ function FloralHero({ template }: InvitationRendererProps) {
   );
 }
 
-function TraditionalHero({ template }: InvitationRendererProps) {
-  const data = template.previewData;
+function TraditionalHero({ template, invitationData: data }: InvitationRendererProps) {
   return (
     <header className={styles.traditionalHero}>
       <div className={styles.traditionalFamilyLine}>
@@ -121,16 +138,17 @@ function TraditionalHero({ template }: InvitationRendererProps) {
   );
 }
 
-function DemoNotice() {
+function DemoNotice({ mode }: Pick<InvitationRendererProps, "mode">) {
   return (
     <aside className={styles.demoNotice} aria-label="Thông báo bản demo">
-      Đây là thiệp mẫu với dữ liệu minh họa. RSVP, lời chúc và QR không ghi nhận giao dịch thật.
+      {mode === "editor"
+        ? "Bản chỉnh sửa cục bộ. RSVP, lời chúc và QR chỉ minh họa, chưa ghi nhận dữ liệu hoặc giao dịch thật."
+        : "Đây là thiệp mẫu với dữ liệu minh họa. RSVP, lời chúc và QR không ghi nhận giao dịch thật."}
     </aside>
   );
 }
 
-function InvitationMessage({ template }: InvitationRendererProps) {
-  const data = template.previewData;
+function InvitationMessage({ invitationData: data }: InvitationRendererProps) {
   return (
     <section className={`${styles.section} ${styles.invitationMessage}`}>
       <p className={styles.sectionKicker}>Trân trọng kính mời</p>
@@ -143,8 +161,8 @@ function InvitationMessage({ template }: InvitationRendererProps) {
   );
 }
 
-function FamiliesSection({ template }: InvitationRendererProps) {
-  const { brideFamily, groomFamily } = template.previewData;
+function FamiliesSection({ invitationData }: InvitationRendererProps) {
+  const { brideFamily, groomFamily } = invitationData;
   const families = [groomFamily, brideFamily];
 
   return (
@@ -154,9 +172,9 @@ function FamiliesSection({ template }: InvitationRendererProps) {
         {families.map((family) => (
           <div key={family.label}>
             <p>{family.label}</p>
-            <strong>{family.father}</strong>
-            <strong>{family.mother}</strong>
-            <span>{family.location}</span>
+            {family.father && <strong>{family.father}</strong>}
+            {family.mother && <strong>{family.mother}</strong>}
+            {family.location && <span>{family.location}</span>}
           </div>
         ))}
       </div>
@@ -164,15 +182,15 @@ function FamiliesSection({ template }: InvitationRendererProps) {
   );
 }
 
-function EventsSection({ template }: InvitationRendererProps) {
+function EventsSection({ invitationData }: InvitationRendererProps) {
   return (
     <section className={`${styles.section} ${styles.eventsSection}`}>
       <h2>Lịch trình ngày cưới</h2>
       <div className={styles.eventList}>
-        {template.previewData.events.map((event) => (
-          <article key={`${event.name}-${event.time}`}>
+        {invitationData.events.map((event, index) => (
+          <article key={`${event.name}-${event.time}-${index}`}>
             <div>
-              <p>{event.date}</p>
+              <p>{formatEventDate(event.date)}</p>
               <strong>{event.time}</strong>
             </div>
             <div>
@@ -187,17 +205,17 @@ function EventsSection({ template }: InvitationRendererProps) {
   );
 }
 
-function CountdownSection({ template }: InvitationRendererProps) {
+function CountdownSection({ invitationData }: InvitationRendererProps) {
   return (
     <section className={`${styles.section} ${styles.countdownSection}`}>
       <p className={styles.sectionKicker}>Hẹn gặp bạn trong</p>
       <h2>Khoảnh khắc đáng nhớ</h2>
-      <Countdown target={template.previewData.dateISO} />
+      <Countdown target={invitationData.dateISO} />
     </section>
   );
 }
 
-function GallerySection({ template }: InvitationRendererProps) {
+function GallerySection({ invitationData }: InvitationRendererProps) {
   return (
     <section className={`${styles.section} ${styles.gallerySection}`}>
       <div className={styles.galleryHeading}>
@@ -205,7 +223,7 @@ function GallerySection({ template }: InvitationRendererProps) {
         <p>Một vài khoảnh khắc trong hành trình đi đến ngày hôm nay.</p>
       </div>
       <div className={styles.galleryGrid}>
-        {template.previewData.gallery.map((image, index) => (
+        {invitationData.gallery.map((image, index) => (
           <figure key={`${image.src}-${index}`}>
             <Image
               src={image.src}
@@ -214,6 +232,7 @@ function GallerySection({ template }: InvitationRendererProps) {
               sizes="(max-width: 768px) 100vw, 50vw"
               className={styles.coverImage}
             />
+            {image.caption && <figcaption>{image.caption}</figcaption>}
           </figure>
         ))}
       </div>
@@ -221,8 +240,8 @@ function GallerySection({ template }: InvitationRendererProps) {
   );
 }
 
-function MapSection({ template }: InvitationRendererProps) {
-  const event = template.previewData.events.at(-1);
+function MapSection({ invitationData }: InvitationRendererProps) {
+  const event = invitationData.events.at(-1);
   if (!event) return null;
 
   const mapQuery = encodeURIComponent(`${event.venue}, ${event.address}`);
@@ -254,8 +273,7 @@ function MapSection({ template }: InvitationRendererProps) {
   );
 }
 
-function RsvpSection({ template }: InvitationRendererProps) {
-  const data = template.previewData;
+function RsvpSection({ invitationData: data }: InvitationRendererProps) {
   return (
     <section className={`${styles.section} ${styles.interactionSection}`}>
       <div>
@@ -270,7 +288,7 @@ function RsvpSection({ template }: InvitationRendererProps) {
   );
 }
 
-function WishesSection({ template }: InvitationRendererProps) {
+function WishesSection({ invitationData }: InvitationRendererProps) {
   return (
     <section className={`${styles.section} ${styles.wishesSection}`}>
       <div className={styles.wishIntro}>
@@ -278,7 +296,7 @@ function WishesSection({ template }: InvitationRendererProps) {
         <h2>Đôi lời thương mến</h2>
       </div>
       <div className={styles.wishList}>
-        {template.previewData.wishes.map((wish) => (
+        {invitationData.wishes.map((wish) => (
           <blockquote key={`${wish.name}-${wish.message}`}>
             <p>“{wish.message}”</p>
             <cite>{wish.name}</cite>
@@ -324,8 +342,8 @@ function DemoQr() {
   );
 }
 
-function GiftSection({ template }: InvitationRendererProps) {
-  const bank = template.previewData.bank;
+function GiftSection({ invitationData }: InvitationRendererProps) {
+  const bank = invitationData.bank;
   if (!bank) return null;
 
   return (
@@ -360,8 +378,7 @@ function GiftSection({ template }: InvitationRendererProps) {
   );
 }
 
-function InvitationFooter({ template }: InvitationRendererProps) {
-  const data = template.previewData;
+function InvitationFooter({ invitationData: data }: InvitationRendererProps) {
   return (
     <footer className={styles.invitationFooter}>
       <p>Cảm ơn bạn đã dành thời gian cho ngày vui của chúng mình.</p>
@@ -373,27 +390,31 @@ function InvitationFooter({ template }: InvitationRendererProps) {
   );
 }
 
-export function InvitationRenderer({ template }: InvitationRendererProps) {
+export function InvitationRenderer({
+  template,
+  invitationData,
+  mode = "demo",
+}: InvitationRendererProps) {
   const sections = new Set<InvitationSection>(template.availableSections);
   const has = (section: InvitationSection) => sections.has(section);
 
   const sectionComponents = {
-    invitation: has("invitation") ? <InvitationMessage template={template} /> : null,
-    families: has("families") ? <FamiliesSection template={template} /> : null,
-    events: has("events") ? <EventsSection template={template} /> : null,
-    countdown: has("countdown") ? <CountdownSection template={template} /> : null,
-    gallery: has("gallery") ? <GallerySection template={template} /> : null,
-    map: has("map") ? <MapSection template={template} /> : null,
-    rsvp: has("rsvp") ? <RsvpSection template={template} /> : null,
-    wishes: has("wishes") ? <WishesSection template={template} /> : null,
-    gift: has("gift") ? <GiftSection template={template} /> : null,
+    invitation: has("invitation") ? <InvitationMessage template={template} invitationData={invitationData} /> : null,
+    families: has("families") ? <FamiliesSection template={template} invitationData={invitationData} /> : null,
+    events: has("events") ? <EventsSection template={template} invitationData={invitationData} /> : null,
+    countdown: has("countdown") ? <CountdownSection template={template} invitationData={invitationData} /> : null,
+    gallery: has("gallery") ? <GallerySection template={template} invitationData={invitationData} /> : null,
+    map: has("map") ? <MapSection template={template} invitationData={invitationData} /> : null,
+    rsvp: has("rsvp") ? <RsvpSection template={template} invitationData={invitationData} /> : null,
+    wishes: has("wishes") ? <WishesSection template={template} invitationData={invitationData} /> : null,
+    gift: has("gift") ? <GiftSection template={template} invitationData={invitationData} /> : null,
   };
 
   if (template.slug === "hoa-hong-ngot-ngao") {
     return (
       <main id="noi-dung-chinh" className={`${styles.renderer} ${styles.floralTheme}`}>
-        <FloralHero template={template} />
-        <DemoNotice />
+        <FloralHero template={template} invitationData={invitationData} />
+        <DemoNotice mode={mode} />
         {sectionComponents.invitation}
         {sectionComponents.gallery}
         {sectionComponents.countdown}
@@ -404,7 +425,7 @@ export function InvitationRenderer({ template }: InvitationRendererProps) {
         </div>
         {sectionComponents.rsvp}
         {sectionComponents.wishes}
-        <InvitationFooter template={template} />
+        <InvitationFooter template={template} invitationData={invitationData} />
       </main>
     );
   }
@@ -412,8 +433,8 @@ export function InvitationRenderer({ template }: InvitationRendererProps) {
   if (template.slug === "do-son-truyen-thong") {
     return (
       <main id="noi-dung-chinh" className={`${styles.renderer} ${styles.traditionalTheme}`}>
-        <TraditionalHero template={template} />
-        <DemoNotice />
+        <TraditionalHero template={template} invitationData={invitationData} />
+        <DemoNotice mode={mode} />
         {sectionComponents.families}
         {sectionComponents.invitation}
         {sectionComponents.events}
@@ -423,15 +444,15 @@ export function InvitationRenderer({ template }: InvitationRendererProps) {
         {sectionComponents.gift}
         {sectionComponents.rsvp}
         {sectionComponents.wishes}
-        <InvitationFooter template={template} />
+        <InvitationFooter template={template} invitationData={invitationData} />
       </main>
     );
   }
 
   return (
     <main id="noi-dung-chinh" className={`${styles.renderer} ${styles.minimalTheme}`}>
-      <MinimalHero template={template} />
-      <DemoNotice />
+      <MinimalHero template={template} invitationData={invitationData} />
+      <DemoNotice mode={mode} />
       {sectionComponents.invitation}
       {sectionComponents.countdown}
       {sectionComponents.gallery}
@@ -441,7 +462,7 @@ export function InvitationRenderer({ template }: InvitationRendererProps) {
       </div>
       {sectionComponents.rsvp}
       {sectionComponents.wishes}
-      <InvitationFooter template={template} />
+      <InvitationFooter template={template} invitationData={invitationData} />
     </main>
   );
 }

@@ -79,6 +79,12 @@ export function PreviewShell({ template }: PreviewShellProps) {
             >
               Mở trang thiệp
             </Link>
+            <Link
+              href={`/tao-thiep/${template.slug}`}
+              className="inline-flex min-h-11 items-center rounded-full bg-[#1c171a] px-4 text-xs font-semibold text-white transition-colors hover:bg-black"
+            >
+              Sử dụng mẫu
+            </Link>
           </div>
         </div>
         {fullscreenError && (

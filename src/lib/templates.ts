@@ -89,6 +89,7 @@ export interface InvitationEvent {
 export interface InvitationGalleryItem {
   src: string;
   alt: string;
+  caption?: string;
 }
 
 export interface InvitationWish {
@@ -96,7 +97,7 @@ export interface InvitationWish {
   message: string;
 }
 
-export interface TemplatePreviewData {
+export interface InvitationData {
   bride: string;
   groom: string;
   ceremony: string;
@@ -129,7 +130,10 @@ export interface WeddingTemplate {
   createdAt: string;
   availableSections: InvitationSection[];
   highlights: string[];
-  previewData: TemplatePreviewData;
+}
+
+interface WeddingTemplateRecord extends WeddingTemplate {
+  demoData: InvitationData;
 }
 
 const sharedGallery: InvitationGalleryItem[] = [
@@ -151,7 +155,7 @@ const sharedGallery: InvitationGalleryItem[] = [
   },
 ];
 
-export const weddingTemplates: WeddingTemplate[] = [
+const templateRecords: WeddingTemplateRecord[] = [
   {
     id: "tpl-minimal-love",
     slug: "tinh-yeu-toi-gian",
@@ -179,7 +183,7 @@ export const weddingTemplates: WeddingTemplate[] = [
       "Tối ưu tốc độ và màn hình điện thoại",
       "RSVP và sổ lời chúc demo",
     ],
-    previewData: {
+    demoData: {
       bride: "Thảo Vy",
       groom: "Gia Huy",
       ceremony: "Lễ Thành Hôn",
@@ -203,7 +207,7 @@ export const weddingTemplates: WeddingTemplate[] = [
       events: [
         {
           name: "Lễ Thành Hôn",
-          date: "Thứ Sáu, 08/01/2027",
+          date: "2027-01-08",
           time: "18:00",
           venue: "Không gian Tiệc cưới KhoThiệp",
           address: "Quận 1, Thành phố Hồ Chí Minh",
@@ -250,7 +254,7 @@ export const weddingTemplates: WeddingTemplate[] = [
       "Album ảnh bố cục mềm mại",
       "Bản đồ, RSVP và lời chúc demo",
     ],
-    previewData: {
+    demoData: {
       bride: "Lan Phương",
       groom: "Đức Anh",
       ceremony: "Lễ Vu Quy & Tiệc Cưới",
@@ -274,14 +278,14 @@ export const weddingTemplates: WeddingTemplate[] = [
       events: [
         {
           name: "Lễ Vu Quy",
-          date: "Chủ Nhật, 14/02/2027",
+          date: "2027-02-14",
           time: "09:00",
           venue: "Tư gia Nhà Gái",
           address: "Quận Hoàn Kiếm, Hà Nội",
         },
         {
           name: "Tiệc Cưới",
-          date: "Chủ Nhật, 14/02/2027",
+          date: "2027-02-14",
           time: "17:30",
           venue: "Sảnh Hoa Hồng KhoThiệp",
           address: "Quận Ba Đình, Hà Nội",
@@ -329,7 +333,7 @@ export const weddingTemplates: WeddingTemplate[] = [
       "Sắc đỏ son và chi tiết ánh kim",
       "Đầy đủ bản đồ, RSVP, lời chúc và QR demo",
     ],
-    previewData: {
+    demoData: {
       bride: "Bảo Ngọc",
       groom: "Minh Khôi",
       ceremony: "Lễ Vu Quy & Thành Hôn",
@@ -353,14 +357,14 @@ export const weddingTemplates: WeddingTemplate[] = [
       events: [
         {
           name: "Lễ Vu Quy",
-          date: "Chủ Nhật, 20/12/2026",
+          date: "2026-12-20",
           time: "08:00",
           venue: "Tư gia Nhà Gái",
           address: "Quận 3, Thành phố Hồ Chí Minh",
         },
         {
           name: "Lễ Thành Hôn",
-          date: "Chủ Nhật, 20/12/2026",
+          date: "2026-12-20",
           time: "11:00",
           venue: "Sảnh Trống Đồng KhoThiệp",
           address: "Quận 1, Thành phố Hồ Chí Minh",
@@ -385,6 +389,42 @@ export const weddingTemplates: WeddingTemplate[] = [
     },
   },
 ];
+
+export const weddingTemplates: WeddingTemplate[] = templateRecords.map((record) => ({
+  id: record.id,
+  slug: record.slug,
+  name: record.name,
+  description: record.description,
+  category: record.category,
+  tier: record.tier,
+  thumbnail: record.thumbnail,
+  thumbnailAlt: record.thumbnailAlt,
+  featured: record.featured,
+  createdAt: record.createdAt,
+  availableSections: [...record.availableSections],
+  highlights: [...record.highlights],
+}));
+
+const demoInvitationDataBySlug = new Map(
+  templateRecords.map((template) => [template.slug, template.demoData]),
+);
+
+export function cloneInvitationData(data: InvitationData): InvitationData {
+  return {
+    ...data,
+    brideFamily: { ...data.brideFamily },
+    groomFamily: { ...data.groomFamily },
+    events: data.events.map((event) => ({ ...event })),
+    gallery: data.gallery.map((image) => ({ ...image })),
+    wishes: data.wishes.map((wish) => ({ ...wish })),
+    bank: data.bank ? { ...data.bank } : undefined,
+  };
+}
+
+export function getDemoInvitationData(slug: string) {
+  const data = demoInvitationDataBySlug.get(slug);
+  return data ? cloneInvitationData(data) : undefined;
+}
 
 export function getTemplateBySlug(slug: string) {
   return weddingTemplates.find((template) => template.slug === slug);

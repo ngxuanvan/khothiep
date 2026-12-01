@@ -91,7 +91,10 @@ export function SiteHeader() {
   }, [pathname]);
 
   const currentHref =
-    pathname.startsWith("/mau-thiep") || pathname.startsWith("/xem-truoc")
+    pathname.startsWith("/mau-thiep") ||
+    pathname.startsWith("/xem-truoc") ||
+    pathname.startsWith("/tao-thiep") ||
+    pathname.startsWith("/ban-nhap")
       ? "/mau-thiep"
       : pathname === "/bang-gia"
       ? "/bang-gia"
@@ -185,9 +188,10 @@ export function SiteHeader() {
 
             <Link
               href="/mau-thiep"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-contrast px-5 text-[14.5px] font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_-8px_rgba(230,92,112,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-contrast-hover hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_12px_22px_-8px_rgba(230,92,112,0.72)] active:translate-y-0 active:scale-[0.97] sm:px-6"
+              aria-label="Chọn mẫu thiệp"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-contrast px-5 text-[14.5px] font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_-8px_rgba(230,92,112,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-contrast-hover hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_12px_22px_-8px_rgba(230,92,112,0.72)] active:translate-y-0 active:scale-[0.97] max-[430px]:size-11 max-[430px]:justify-center max-[430px]:px-0 sm:px-6"
             >
-              <span>Chọn mẫu</span>
+              <span className="max-[430px]:sr-only">Chọn mẫu</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
                   d="M5 12h14m-6-6 6 6-6 6"
