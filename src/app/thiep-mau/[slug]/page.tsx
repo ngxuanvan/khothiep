@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { InvitationRenderer } from "@/components/invitation/invitation-renderer";
-import { getTemplateBySlug, weddingTemplates } from "@/lib/templates";
+import {
+  getDemoInvitationData,
+  getTemplateBySlug,
+  weddingTemplates,
+} from "@/lib/templates";
 
 interface InvitationDemoPageProps {
   params: Promise<{ slug: string }>;
@@ -27,8 +31,9 @@ export async function generateMetadata({ params }: InvitationDemoPageProps): Pro
 export default async function InvitationDemoPage({ params }: InvitationDemoPageProps) {
   const { slug } = await params;
   const template = getTemplateBySlug(slug);
+  const invitationData = getDemoInvitationData(slug);
 
-  if (!template) notFound();
+  if (!template || !invitationData) notFound();
 
-  return <InvitationRenderer template={template} />;
+  return <InvitationRenderer template={template} invitationData={invitationData} />;
 }

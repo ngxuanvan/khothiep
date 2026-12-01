@@ -34,7 +34,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={`${beVietnamPro.variable} ${lora.variable}`}>
+    <html
+      lang="vi"
+      data-scroll-behavior="smooth"
+      className={`${beVietnamPro.variable} ${lora.variable}`}
+    >
       <body className="min-h-screen bg-white text-[#1c171a] antialiased selection:bg-brand-contrast selection:text-white">
         <a
           href="#noi-dung-chinh"
