@@ -17,7 +17,12 @@ export interface InvitationDraft {
 
 interface DraftEnvelope {
   schemaVersion: typeof DRAFT_SCHEMA_VERSION;
-  drafts: InvitationDraft[];
+  drafts: unknown[];
+}
+
+interface DraftInspection extends DraftLoadResult {
+  invalidEntries: unknown[];
+  recoverable: boolean;
 }
 
 export interface DraftLoadResult {
@@ -33,6 +38,13 @@ export interface StorageLike {
 export interface ValidationIssue {
   path: string;
   message: string;
+}
+
+export class DraftStorageIntegrityError extends Error {
+  constructor() {
+    super("Không thể lưu mà không ghi đè dữ liệu nháp không hợp lệ.");
+    this.name = "DraftStorageIntegrityError";
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -113,25 +125,37 @@ function isDraft(value: unknown): value is InvitationDraft {
   );
 }
 
-export function parseDraftEnvelope(raw: string | null): DraftLoadResult {
-  if (!raw) return { drafts: [], corrupted: false };
+function inspectDraftEnvelope(raw: string | null): DraftInspection {
+  if (!raw) {
+    return { drafts: [], invalidEntries: [], corrupted: false, recoverable: true };
+  }
 
   try {
     const value: unknown = JSON.parse(raw);
     if (!isRecord(value) || value.schemaVersion !== DRAFT_SCHEMA_VERSION) {
-      return { drafts: [], corrupted: true };
+      return { drafts: [], invalidEntries: [], corrupted: true, recoverable: false };
     }
 
-    if (!Array.isArray(value.drafts)) return { drafts: [], corrupted: true };
+    if (!Array.isArray(value.drafts)) {
+      return { drafts: [], invalidEntries: [], corrupted: true, recoverable: false };
+    }
 
     const drafts = value.drafts.filter(isDraft).slice(0, MAX_DRAFTS);
+    const invalidEntries = value.drafts.filter((draft) => !isDraft(draft));
     return {
       drafts,
+      invalidEntries,
       corrupted: drafts.length !== value.drafts.length,
+      recoverable: true,
     };
   } catch {
-    return { drafts: [], corrupted: true };
+    return { drafts: [], invalidEntries: [], corrupted: true, recoverable: false };
   }
+}
+
+export function parseDraftEnvelope(raw: string | null): DraftLoadResult {
+  const { drafts, corrupted } = inspectDraftEnvelope(raw);
+  return { drafts, corrupted };
 }
 
 export function loadDrafts(storage: StorageLike): DraftLoadResult {
@@ -142,31 +166,33 @@ export function loadDrafts(storage: StorageLike): DraftLoadResult {
   }
 }
 
-function withoutSensitiveBankData(data: InvitationData): InvitationData {
+function toPersistableInvitationData(data: InvitationData): InvitationData {
   return {
     ...data,
     brideFamily: { ...data.brideFamily },
     groomFamily: { ...data.groomFamily },
     events: data.events.map((event) => ({ ...event })),
     gallery: data.gallery.map((item) => ({ ...item })),
-    wishes: data.wishes.map((wish) => ({ ...wish })),
+    wishes: [],
     bank: undefined,
   };
 }
 
 export function upsertDraft(storage: StorageLike, draft: InvitationDraft) {
-  const { drafts } = loadDrafts(storage);
+  const inspection = inspectDraftEnvelope(storage.getItem(DRAFT_STORAGE_KEY));
+  if (!inspection.recoverable) throw new DraftStorageIntegrityError();
+
   const safeDraft: InvitationDraft = {
     ...draft,
-    data: withoutSensitiveBankData(draft.data),
+    data: toPersistableInvitationData(draft.data),
     schemaVersion: DRAFT_SCHEMA_VERSION,
   };
-  const nextDrafts = [safeDraft, ...drafts.filter((item) => item.id !== draft.id)]
+  const nextDrafts = [safeDraft, ...inspection.drafts.filter((item) => item.id !== draft.id)]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, MAX_DRAFTS);
   const envelope: DraftEnvelope = {
     schemaVersion: DRAFT_SCHEMA_VERSION,
-    drafts: nextDrafts,
+    drafts: [...nextDrafts, ...inspection.invalidEntries],
   };
   storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(envelope));
   return safeDraft;
@@ -218,7 +244,7 @@ export function validateInvitationData(data: InvitationData, complete = false) {
     check(`events.${index}.name`, event.name, "Tên sự kiện", 100, complete);
     check(`events.${index}.venue`, event.venue, "Địa điểm", 160);
     check(`events.${index}.address`, event.address, "Địa chỉ", 220);
-    if (complete && !/^\d{4}-\d{2}-\d{2}$/.test(event.date)) {
+    if (complete && !isValidCalendarDate(event.date)) {
       issues.push({ path: `events.${index}.date`, message: "Ngày tổ chức chưa hợp lệ." });
     }
     if (complete && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) {
@@ -238,9 +264,27 @@ export function formatDateLabel(date: string) {
   return match ? `${match[3]} · ${match[2]} · ${match[1]}` : "Ngày cưới sẽ cập nhật";
 }
 
+export function isValidCalendarDate(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    year >= 1900 &&
+    year <= 2200 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 export function applyPrimaryEventDate(data: InvitationData, events: InvitationEvent[]) {
   const primary = events.at(-1);
-  if (!primary || !/^\d{4}-\d{2}-\d{2}$/.test(primary.date)) {
+  if (!primary || !isValidCalendarDate(primary.date)) {
     return { ...data, events };
   }
 

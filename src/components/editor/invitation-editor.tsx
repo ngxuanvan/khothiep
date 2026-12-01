@@ -1,12 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { InvitationRenderer } from "@/components/invitation/invitation-renderer";
 import {
   applyPrimaryEventDate,
   createDraft,
+  DRAFT_SCHEMA_VERSION,
+  DRAFT_STORAGE_KEY,
+  DraftStorageIntegrityError,
   loadDrafts,
+  parseDraftEnvelope,
   upsertDraft,
   validateInvitationData,
   type InvitationDraft,
@@ -152,6 +165,13 @@ function StatusBadge({ status }: { status: SaveStatus }) {
   return <span role="status" className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold ${tone}`}>{copy[status]}</span>;
 }
 
+function storageErrorMessage(error: unknown) {
+  if (error instanceof DraftStorageIntegrityError) {
+    return "KhoThiệp phát hiện dữ liệu nháp không hợp lệ và đã giữ nguyên dữ liệu đó. Hãy sao lưu hoặc xử lý dữ liệu cũ trước khi lưu tiếp.";
+  }
+  return "Trình duyệt không thể lưu bản nháp. Bộ nhớ có thể đã đầy hoặc đang bị chặn.";
+}
+
 export function InvitationEditor({ template, initialData }: InvitationEditorProps) {
   const [data, setData] = useState(initialData);
   const [activeStep, setActiveStep] = useState(0);
@@ -160,8 +180,16 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
   const [notice, setNotice] = useState("");
   const [draftId, setDraftId] = useState("");
   const [createdAt, setCreatedAt] = useState("");
+  const [conflictDraft, setConflictDraft] = useState<InvitationDraft | null>(null);
   const initialized = useRef(false);
   const lastSaved = useRef("");
+  const lastSavedAt = useRef("");
+  const currentData = useRef(data);
+  const previewReturnFocus = useRef<HTMLButtonElement | null>(null);
+
+  useLayoutEffect(() => {
+    currentData.current = data;
+  }, [data]);
 
   const issues = useMemo(() => validateInvitationData(data, activeStep === steps.length - 1), [activeStep, data]);
   const issueByPath = useMemo(() => Object.fromEntries(issues.map((issue) => [issue.path, issue.message])), [issues]);
@@ -177,31 +205,41 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
       const restored = requestedId
         ? result.drafts.find((draft) => draft.id === requestedId && draft.templateSlug === template.slug)
         : undefined;
+      let initializationError = false;
 
       if (restored) {
-        const restoredData = { ...restored.data, bank: initialData.bank };
+        const restoredData = {
+          ...restored.data,
+          wishes: initialData.wishes,
+          bank: initialData.bank,
+        };
         setData(restoredData);
         setDraftId(restored.id);
         setCreatedAt(restored.createdAt);
         lastSaved.current = JSON.stringify(restoredData);
+        lastSavedAt.current = restored.updatedAt;
         setStatus("restored");
       } else {
         const fresh = createDraft(template.slug, initialData);
         try {
-          upsertDraft(window.localStorage, fresh);
-        } catch {
-          setNotice("Trình duyệt đang chặn lưu trữ cục bộ. Bạn vẫn có thể thử chỉnh sửa và lưu lại sau.");
+          const saved = upsertDraft(window.localStorage, fresh);
+          lastSaved.current = JSON.stringify(initialData);
+          lastSavedAt.current = saved.updatedAt;
+          setStatus("saved");
+        } catch (error) {
+          initializationError = true;
+          lastSaved.current = "";
+          setStatus("error");
+          setNotice(storageErrorMessage(error));
         }
         setDraftId(fresh.id);
         setCreatedAt(fresh.createdAt);
-        lastSaved.current = JSON.stringify(initialData);
-        setStatus("saved");
         const url = new URL(window.location.href);
         url.searchParams.set("draft", fresh.id);
         window.history.replaceState(null, "", url);
       }
 
-      if (result.corrupted) {
+      if (result.corrupted && !initializationError) {
         setNotice("Một phần dữ liệu nháp cũ không hợp lệ đã được bỏ qua. Bản hiện tại vẫn an toàn.");
       }
     }, 0);
@@ -209,8 +247,16 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
     return () => window.clearTimeout(timer);
   }, [initialData, template.slug]);
 
-  const persist = useCallback((nextData: InvitationData, source: "auto" | "manual") => {
+  const persist = useCallback((
+    nextData: InvitationData,
+    source: "auto" | "manual" | "conflict",
+  ) => {
     if (!draftId || !createdAt) return false;
+    if (conflictDraft && source !== "conflict") {
+      setStatus("editing");
+      setNotice("Hãy chọn phiên bản cần giữ trước khi tiếp tục lưu bản nháp.");
+      return false;
+    }
     const invalid = validateInvitationData(nextData, false);
     if (invalid.length > 0) {
       setStatus("error");
@@ -226,28 +272,121 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
         data: nextData,
         createdAt,
         updatedAt: new Date().toISOString(),
-        schemaVersion: 1,
+        schemaVersion: DRAFT_SCHEMA_VERSION,
       };
-      upsertDraft(window.localStorage, draft);
+      const saved = upsertDraft(window.localStorage, draft);
       lastSaved.current = JSON.stringify(nextData);
+      lastSavedAt.current = saved.updatedAt;
       setStatus("saved");
       if (source === "manual") setNotice("Bản nháp đã được lưu trong trình duyệt trên thiết bị này.");
       return true;
-    } catch {
+    } catch (error) {
       setStatus("error");
-      setNotice("Trình duyệt không thể lưu bản nháp. Hãy kiểm tra quyền lưu trữ và thử lại.");
+      setNotice(storageErrorMessage(error));
       return false;
     }
-  }, [createdAt, draftId, template.slug]);
+  }, [conflictDraft, createdAt, draftId, template.slug]);
 
   useEffect(() => {
-    if (!draftId || !createdAt) return;
+    if (!draftId || !createdAt || conflictDraft) return;
     const serialized = JSON.stringify(data);
     if (serialized === lastSaved.current) return;
     setStatus("editing");
     const timer = window.setTimeout(() => persist(data, "auto"), 900);
     return () => window.clearTimeout(timer);
-  }, [createdAt, data, draftId, persist]);
+  }, [conflictDraft, createdAt, data, draftId, persist]);
+
+  useEffect(() => {
+    if (!draftId || !createdAt) return;
+
+    const flushPendingDraft = () => {
+      if (JSON.stringify(currentData.current) !== lastSaved.current) {
+        persist(currentData.current, "auto");
+      }
+    };
+    const flushWhenHidden = () => {
+      if (document.visibilityState === "hidden") flushPendingDraft();
+    };
+
+    window.addEventListener("pagehide", flushPendingDraft);
+    document.addEventListener("visibilitychange", flushWhenHidden);
+    return () => {
+      window.removeEventListener("pagehide", flushPendingDraft);
+      document.removeEventListener("visibilitychange", flushWhenHidden);
+    };
+  }, [createdAt, draftId, persist]);
+
+  useEffect(() => {
+    if (!draftId) return;
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== DRAFT_STORAGE_KEY || !event.newValue) return;
+      const incoming = parseDraftEnvelope(event.newValue).drafts.find(
+        (draft) => draft.id === draftId && draft.templateSlug === template.slug,
+      );
+      if (!incoming || incoming.updatedAt <= lastSavedAt.current) return;
+
+      const incomingData = {
+        ...incoming.data,
+        wishes: initialData.wishes,
+        bank: initialData.bank,
+      };
+      const hasLocalChanges = JSON.stringify(currentData.current) !== lastSaved.current;
+
+      if (hasLocalChanges) {
+        setConflictDraft({ ...incoming, data: incomingData });
+        setStatus("editing");
+        return;
+      }
+
+      setData(incomingData);
+      lastSaved.current = JSON.stringify(incomingData);
+      lastSavedAt.current = incoming.updatedAt;
+      setStatus("restored");
+      setNotice("Bản nháp đã được đồng bộ từ một tab khác.");
+    };
+
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [draftId, initialData.bank, initialData.wishes, template.slug]);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPreviewOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+      window.requestAnimationFrame(() => previewReturnFocus.current?.focus());
+    };
+  }, [previewOpen]);
+
+  const openPreview = (event: MouseEvent<HTMLButtonElement>) => {
+    previewReturnFocus.current = event.currentTarget;
+    setPreviewOpen(true);
+  };
+
+  const acceptIncomingDraft = () => {
+    if (!conflictDraft) return;
+    setData(conflictDraft.data);
+    lastSaved.current = JSON.stringify(conflictDraft.data);
+    lastSavedAt.current = conflictDraft.updatedAt;
+    setConflictDraft(null);
+    setStatus("restored");
+    setNotice("Đã nạp phiên bản mới hơn từ tab khác.");
+  };
+
+  const keepCurrentDraft = () => {
+    if (!conflictDraft) return;
+    setConflictDraft(null);
+    if (persist(currentData.current, "conflict")) {
+      setNotice("Đã giữ và lưu nội dung của tab hiện tại.");
+    }
+  };
 
   const update = <K extends keyof InvitationData,>(key: K, value: InvitationData[K]) => {
     setData((current) => ({ ...current, [key]: value }));
@@ -400,6 +539,17 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
           </div>
         </div>
 
+        {conflictDraft && (
+          <div role="alert" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+            <strong className="font-semibold">Bản nháp vừa được sửa ở một tab khác.</strong>
+            <p className="mt-1 leading-relaxed">KhoThiệp đã tạm dừng autosave để tránh ghi đè. Hãy chọn phiên bản bạn muốn tiếp tục.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={acceptIncomingDraft} className="inline-flex min-h-11 items-center rounded-full bg-amber-900 px-4 font-semibold text-white">Nạp phiên bản mới</button>
+              <button type="button" onClick={keepCurrentDraft} className="inline-flex min-h-11 items-center rounded-full bg-white px-4 font-semibold text-amber-950 ring-1 ring-amber-300">Giữ nội dung tab này</button>
+            </div>
+          </div>
+        )}
+
         {notice && <div role="status" className="mb-4 flex items-start justify-between gap-4 rounded-2xl border border-brand/20 bg-white px-4 py-3 text-sm text-[#5f585c]"><span>{notice}</span><button type="button" aria-label="Đóng thông báo" onClick={() => setNotice("")} className="shrink-0 font-bold text-[#1c171a]">×</button></div>}
 
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(440px,0.82fr)_minmax(0,1.18fr)]">
@@ -422,7 +572,7 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
             <div className="sticky top-4 overflow-hidden rounded-[30px] border border-black/[0.06] bg-[#dcd6d8] shadow-[0_20px_60px_-42px_rgba(28,23,26,0.5)]">
               <div className="flex items-center justify-between gap-4 bg-white px-5 py-4">
                 <div><p className="text-sm font-bold text-[#1c171a]">Xem trước trực tiếp</p><p className="text-xs text-[#7a7276]">Mọi thay đổi hiển thị ngay</p></div>
-                <button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex min-h-10 items-center rounded-full bg-[#f5f1f2] px-4 text-xs font-semibold text-[#1c171a] hover:bg-[#ebe4e6]">Toàn màn hình</button>
+                <button type="button" onClick={openPreview} className="inline-flex min-h-10 items-center rounded-full bg-[#f5f1f2] px-4 text-xs font-semibold text-[#1c171a] hover:bg-[#ebe4e6]">Toàn màn hình</button>
               </div>
               <div className="flex h-[calc(100vh-190px)] min-h-[680px] justify-center overflow-auto p-5">
                 <div className="h-max w-[1180px] shrink-0 overflow-hidden rounded-2xl bg-white ring-1 ring-black/10 [zoom:0.4] xl:[zoom:0.48] min-[1400px]:[zoom:0.58] min-[1700px]:[zoom:0.7]">
@@ -435,7 +585,7 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
       </div>
 
       <div className="sticky bottom-3 z-40 mx-auto flex w-[calc(100%-24px)] max-w-md items-center gap-2 rounded-full border border-white/80 bg-white/90 p-2 shadow-[0_18px_45px_-18px_rgba(28,23,26,0.45)] backdrop-blur-xl lg:hidden">
-        <button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[#1c171a] px-4 text-sm font-semibold text-white">Xem trước thiệp</button>
+        <button type="button" onClick={openPreview} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[#1c171a] px-4 text-sm font-semibold text-white">Xem trước thiệp</button>
         <button type="button" onClick={() => persist(data, "manual")} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-brand-contrast px-4 text-sm font-semibold text-white">Lưu nháp</button>
       </div>
 
