@@ -16,16 +16,30 @@ enum WeddingProjectStatus {
   DRAFT
 }
 
+enum EmailOtpPurpose {
+  SIGN_IN
+  LINK_EMAIL
+}
+
+enum EmailOtpTarget {
+  NEW_USER
+  EXISTING_LINKED
+  EXISTING_REQUIRES_LINK
+  LINK_SESSION
+}
+
 model User {
-  id              String           @id @default(cuid())
-  name            String?
-  email           String?          @unique
-  emailVerified   DateTime?
-  image           String?
-  role            UserRole         @default(USER)
-  accounts        Account[]
-  sessions        Session[]
-  weddingProjects WeddingProject[]
+  id                 String              @id @default(cuid())
+  name               String?
+  email              String?             @unique
+  emailVerified      DateTime?
+  image              String?
+  role               UserRole            @default(USER)
+  emailOtpEnabledAt  DateTime?
+  accounts           Account[]
+  sessions           Session[]
+  emailOtpChallenges EmailOtpChallenge[]
+  weddingProjects    WeddingProject[]
 }
 
 model Account {
@@ -63,6 +77,38 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+model EmailOtpChallenge {
+  id              String          @id @default(cuid())
+  emailHash       String          @db.VarChar(64)
+  purpose         EmailOtpPurpose
+  target          EmailOtpTarget
+  userId          String?
+  codeHash        String          @db.VarChar(64)
+  attempts        Int             @default(0)
+  maxAttempts     Int             @default(5)
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  requestedIpHash String          @db.VarChar(64)
+  createdAt       DateTime        @default(now())
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([emailHash, createdAt])
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+model AuthRateLimit {
+  id          String   @id @default(cuid())
+  action      String   @db.VarChar(80)
+  keyHash     String   @db.VarChar(64)
+  windowStart DateTime
+  count       Int      @default(1)
+  expiresAt   DateTime
+
+  @@unique([action, keyHash, windowStart])
+  @@index([expiresAt])
 }
 
 model WeddingProject {

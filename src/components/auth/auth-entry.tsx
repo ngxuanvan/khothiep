@@ -30,18 +30,31 @@ export async function AuthEntry({ mode }: AuthEntryProps) {
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#6c6367]">
           {isSignUp
-            ? "Đăng ký miễn phí bằng Google, sau đó chọn các bản nháp bạn muốn đồng bộ vào tài khoản."
+            ? "Đăng ký miễn phí bằng Email hoặc Google, sau đó chọn các bản nháp bạn muốn đồng bộ vào tài khoản."
             : "Mở lại thiệp đã lưu, tiếp tục chỉnh sửa và quản lý bản nháp trên tài khoản của bạn."}
         </p>
 
+        <Link
+          href="/dang-nhap/email"
+          className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-deep"
+        >
+          Tiếp tục bằng Email
+        </Link>
+
+        <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-[#91888d]" aria-hidden="true">
+          <span className="h-px flex-1 bg-black/10" />
+          hoặc
+          <span className="h-px flex-1 bg-black/10" />
+        </div>
+
         {authProviderState.googleConfigured ? (
-          <form action={continueWithGoogle} className="mt-8">
-            <button type="submit" className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#1c171a] px-5 text-sm font-semibold text-white transition-colors hover:bg-black">
+          <form action={continueWithGoogle}>
+            <button type="submit" className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#1c171a] px-5 text-sm font-semibold text-white transition-colors hover:bg-black disabled:cursor-wait disabled:opacity-70">
               {isSignUp ? "Đăng ký với Google" : "Tiếp tục với Google"}
             </button>
           </form>
         ) : (
-          <div role="status" className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+          <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
             Đăng nhập Google chưa được cấu hình trên máy này. Hãy thêm thông tin OAuth vào file môi trường local rồi khởi động lại website.
           </div>
         )}
@@ -53,7 +66,7 @@ export async function AuthEntry({ mode }: AuthEntryProps) {
           </Link>
         </p>
         <p className="mt-5 text-xs leading-relaxed text-[#80777b]">
-          KhoThiệp không dùng mật khẩu demo và không yêu cầu bạn gửi khóa bí mật qua chat.
+          KhoThiệp không dùng mật khẩu. Mã Email chỉ có hiệu lực trong 5 phút và dùng được một lần.
         </p>
         <Link href="/" className="mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-deep">← Về trang chủ</Link>
       </section>
