@@ -32,6 +32,75 @@ export function BrandLogo() {
   );
 }
 
+type AccountState = "loading" | "anonymous" | "authenticated";
+
+function AccountActions({
+  mobile = false,
+  onNavigate,
+}: {
+  mobile?: boolean;
+  onNavigate?: () => void;
+}) {
+  const [accountState, setAccountState] = useState<AccountState>("loading");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session", { credentials: "same-origin" })
+      .then((response) => response.json())
+      .then((session) => {
+        if (active) setAccountState(session?.user?.id ? "authenticated" : "anonymous");
+      })
+      .catch(() => {
+        if (active) setAccountState("anonymous");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (accountState === "loading") {
+    return <div aria-hidden="true" className={mobile ? "h-24" : "hidden h-11 w-[194px] xl:block"} />;
+  }
+
+  if (mobile) {
+    return (
+      <div className="mt-2 grid grid-cols-2 gap-2 border-t border-black/[0.07] pt-3">
+        <Link
+          href={accountState === "authenticated" ? "/tai-khoan" : "/dang-nhap"}
+          onClick={onNavigate}
+          className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-black/10 bg-white px-4 text-sm font-semibold text-[#1c171a]"
+        >
+          {accountState === "authenticated" ? "Tài khoản" : "Đăng nhập"}
+        </Link>
+        <Link
+          href={accountState === "authenticated" ? "/dashboard" : "/dang-ky"}
+          onClick={onNavigate}
+          className="inline-flex min-h-11 items-center justify-center rounded-2xl bg-brand-contrast px-4 text-sm font-semibold text-white"
+        >
+          {accountState === "authenticated" ? "Quản lý thiệp" : "Đăng ký"}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="hidden items-center gap-1.5 xl:flex">
+      <Link
+        href={accountState === "authenticated" ? "/tai-khoan" : "/dang-nhap"}
+        className="inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold text-[#1c171a]/75 transition-colors hover:bg-black/[0.04] hover:text-[#1c171a]"
+      >
+        {accountState === "authenticated" ? "Tài khoản" : "Đăng nhập"}
+      </Link>
+      <Link
+        href={accountState === "authenticated" ? "/dashboard" : "/dang-ky"}
+        className="inline-flex h-11 items-center rounded-full bg-[#1c171a] px-5 text-sm font-semibold text-white transition-colors hover:bg-black"
+      >
+        {accountState === "authenticated" ? "Quản lý thiệp" : "Đăng ký"}
+      </Link>
+    </div>
+  );
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
   const prefersReducedMotion = useReducedMotion();
@@ -136,7 +205,7 @@ export function SiteHeader() {
           <nav
             aria-label="Điều hướng chính"
             onMouseLeave={() => setHoveredHref(null)}
-            className="hidden items-center gap-1 rounded-full border border-black/[0.05] bg-[#1c171a]/[0.035] p-1.5 backdrop-blur-md lg:flex"
+            className="hidden items-center gap-1 rounded-full border border-black/[0.05] bg-[#1c171a]/[0.035] p-1.5 backdrop-blur-md xl:flex"
           >
             {navigation.map((item) => {
               const isHighlighted = indicatorHref === item.href;
@@ -179,12 +248,7 @@ export function SiteHeader() {
 
           {/* Right: Secondary link + Pill CTA + Mobile menu button */}
           <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href="/#faq"
-              className="hidden rounded-full px-3.5 py-2 text-[14.5px] font-medium text-[#1c171a]/75 transition-colors hover:bg-black/[0.04] hover:text-[#1c171a] sm:inline-flex"
-            >
-              Hỏi đáp
-            </Link>
+            <AccountActions />
 
             <Link
               href="/mau-thiep"
@@ -209,7 +273,7 @@ export function SiteHeader() {
               aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
               aria-expanded={mobileOpen}
               aria-controls="mobile-glass-drawer"
-              className="flex size-11 items-center justify-center rounded-full text-[#1c171a] transition-colors hover:bg-black/[0.05] lg:hidden"
+              className="flex size-11 items-center justify-center rounded-full text-[#1c171a] transition-colors hover:bg-black/[0.05] xl:hidden"
             >
               {mobileOpen ? (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -244,7 +308,7 @@ export function SiteHeader() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-2 rounded-3xl border border-white/80 bg-white/85 p-2 shadow-[0_20px_44px_-16px_rgba(28,23,26,0.22)] ring-1 ring-[#1c171a]/[0.07] backdrop-blur-2xl lg:hidden"
+              className="mt-2 rounded-3xl border border-white/80 bg-white/85 p-2 shadow-[0_20px_44px_-16px_rgba(28,23,26,0.22)] ring-1 ring-[#1c171a]/[0.07] backdrop-blur-2xl xl:hidden"
             >
               <ul className="flex flex-col gap-1">
                 {navigation.map((item) => {
@@ -272,6 +336,7 @@ export function SiteHeader() {
                   );
                 })}
               </ul>
+              <AccountActions mobile onNavigate={() => setMobileOpen(false)} />
             </motion.nav>
           )}
         </AnimatePresence>
