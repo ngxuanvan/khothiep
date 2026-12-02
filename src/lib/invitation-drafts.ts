@@ -166,7 +166,7 @@ export function loadDrafts(storage: StorageLike): DraftLoadResult {
   }
 }
 
-function toPersistableInvitationData(data: InvitationData): InvitationData {
+export function toPersistableInvitationData(data: InvitationData): InvitationData {
   return {
     ...data,
     brideFamily: { ...data.brideFamily },
