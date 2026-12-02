@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { InvitationRenderer } from "@/components/invitation/invitation-renderer";
+import { MediaManager } from "@/components/editor/media-manager";
 import {
   applyPrimaryEventDate,
   createDraft,
@@ -31,24 +32,18 @@ import type {
   InvitationFamily,
   WeddingTemplate,
 } from "@/lib/templates";
+import type { SafeMediaAsset } from "@/lib/media-assets";
 
 const steps = [
   { short: "Cặp đôi", title: "Cặp đôi & nghi lễ", description: "Thông tin xuất hiện ở phần mở đầu thiệp." },
   { short: "Gia đình", title: "Hai bên gia đình", description: "Có thể để trống các mục chưa muốn công khai." },
   { short: "Sự kiện", title: "Ngày cưới & sự kiện", description: "Thêm các nghi lễ, tiệc cưới và địa điểm tương ứng." },
   { short: "Lời mời", title: "Nội dung lời mời", description: "Viết lời mời và bổ sung ngày âm lịch nếu cần." },
-  { short: "Album", title: "Album & tính năng", description: "Chọn ảnh có sẵn và xem các tính năng minh họa." },
+  { short: "Album", title: "Ảnh cưới & nhạc nền", description: "Tải media riêng, chọn ảnh bìa và xem trước ngay trên thiệp." },
   { short: "Kiểm tra", title: "Kiểm tra & lưu nháp", description: "Rà soát thông tin trước khi hoàn tất bản nháp." },
 ] as const;
 
 const ceremonyOptions = ["Lễ Vu Quy", "Lễ Tân Hôn", "Lễ Thành Hôn", "Tiệc Cưới", "Lễ Vu Quy & Tiệc Cưới", "Lễ Vu Quy & Thành Hôn"];
-
-const galleryOptions = [
-  { src: "/images/cuoi-hien-dai.webp", label: "Ảnh cưới phong cách hiện đại", alt: "Cặp đôi trong không gian kiến trúc hiện đại" },
-  { src: "/images/co-dau-ao-dai.webp", label: "Cô dâu áo dài trắng", alt: "Cô dâu Việt Nam trong áo dài trắng thanh lịch" },
-  { src: "/images/cuoi-nha-co.webp", label: "Ảnh cưới tại nhà cổ", alt: "Cặp đôi Việt Nam trong trang phục cưới trước ngôi nhà gỗ" },
-  { src: "/images/thiep-giay.webp", label: "Bộ thiệp cưới giấy", alt: "Bộ thiệp cưới giấy màu kem trên bàn gỗ" },
-] as const;
 
 type SaveStatus = "loading" | "editing" | "saving" | "saved" | "error" | "restored";
 type ServerSyncStatus = "idle" | "syncing" | "synced" | "error" | "conflict";
@@ -71,6 +66,7 @@ interface InvitationEditorProps {
   template: WeddingTemplate;
   initialData: InvitationData;
   serverProject?: ServerProjectReference;
+  initialMediaAssets?: SafeMediaAsset[];
 }
 
 interface FieldProps {
@@ -205,8 +201,9 @@ function storageErrorMessage(error: unknown) {
   return "Trình duyệt không thể lưu bản nháp. Bộ nhớ có thể đã đầy hoặc đang bị chặn.";
 }
 
-export function InvitationEditor({ template, initialData, serverProject }: InvitationEditorProps) {
+export function InvitationEditor({ template, initialData, serverProject, initialMediaAssets = [] }: InvitationEditorProps) {
   const [data, setData] = useState(initialData);
+  const [mediaAssets, setMediaAssets] = useState(initialMediaAssets);
   const [activeStep, setActiveStep] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [status, setStatus] = useState<SaveStatus>("loading");
@@ -650,20 +647,7 @@ export function InvitationEditor({ template, initialData, serverProject }: Invit
     if (activeStep === 4) {
       return (
         <EditorSection title={steps[4].title} description={steps[4].description}>
-          {data.gallery.map((image, index) => (
-            <fieldset key={index} className="rounded-3xl border border-black/[0.08] bg-white p-5">
-              <legend className="px-2 font-heading text-lg text-[#1c171a]">Ảnh {index + 1}</legend>
-              <label htmlFor={`gallery-${index}`} className="mt-2 block text-sm font-semibold text-[#2a2427]">Chọn ảnh có sẵn
-                <select id={`gallery-${index}`} value={image.src} onChange={(event) => {
-                  const selected = galleryOptions.find((option) => option.src === event.target.value) ?? galleryOptions[0];
-                  update("gallery", data.gallery.map((item, itemIndex) => itemIndex === index ? { ...item, src: selected.src, alt: selected.alt } : item));
-                }} className="mt-2 min-h-12 w-full rounded-2xl border border-black/10 bg-white px-4 text-base outline-none focus:border-brand focus:ring-4 focus:ring-brand/10">
-                  {galleryOptions.map((option) => <option key={option.src} value={option.src}>{option.label}</option>)}
-                </select>
-              </label>
-              <div className="mt-4"><TextField id={`gallery-${index}-caption`} label="Chú thích ảnh" value={image.caption ?? ""} onChange={(value) => update("gallery", data.gallery.map((item, itemIndex) => itemIndex === index ? { ...item, caption: value } : item))} maxLength={180} placeholder="Một kỷ niệm ngắn…" error={issueByPath[`gallery.${index}.caption`]} /></div>
-            </fieldset>
-          ))}
+          <MediaManager projectId={serverProject?.id} assets={mediaAssets} setAssets={setMediaAssets} />
           <div className="grid gap-3 sm:grid-cols-3">
             {["RSVP", "Sổ lời chúc", template.availableSections.includes("gift") ? "QR minh họa" : "Bản đồ"].map((feature) => <div key={feature} className="rounded-2xl bg-[#f6f3f4] p-4"><strong className="text-sm text-[#1c171a]">{feature}</strong><p className="mt-1 text-xs leading-relaxed text-[#746b6f]">Chỉ mô phỏng giao diện, chưa lưu hay gửi dữ liệu thật.</p></div>)}
           </div>
@@ -753,7 +737,7 @@ export function InvitationEditor({ template, initialData, serverProject }: Invit
               </div>
               <div className="flex h-[calc(100vh-190px)] min-h-[680px] justify-center overflow-auto p-5">
                 <div className="h-max w-[1180px] shrink-0 overflow-hidden rounded-2xl bg-white ring-1 ring-black/10 [zoom:0.4] xl:[zoom:0.48] min-[1400px]:[zoom:0.58] min-[1700px]:[zoom:0.7]">
-                  <InvitationRenderer template={template} invitationData={data} mode="editor" />
+                  <InvitationRenderer template={template} invitationData={data} mediaAssets={mediaAssets} mode="editor" />
                 </div>
               </div>
             </div>
@@ -773,7 +757,7 @@ export function InvitationEditor({ template, initialData, serverProject }: Invit
             <button type="button" autoFocus onClick={() => setPreviewOpen(false)} className="inline-flex min-h-11 items-center rounded-full bg-[#1c171a] px-5 text-sm font-semibold text-white">Đóng xem trước</button>
           </div>
           <div className="h-[calc(100dvh-64px)] overflow-y-auto py-4 sm:px-4">
-            <div className="mx-auto max-w-[1380px] overflow-hidden bg-white sm:rounded-2xl"><InvitationRenderer template={template} invitationData={data} mode="editor" /></div>
+            <div className="mx-auto max-w-[1380px] overflow-hidden bg-white sm:rounded-2xl"><InvitationRenderer template={template} invitationData={data} mediaAssets={mediaAssets} mode="editor" /></div>
           </div>
         </div>
       )}

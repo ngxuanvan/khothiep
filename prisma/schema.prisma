@@ -28,6 +28,12 @@ enum EmailOtpTarget {
   LINK_SESSION
 }
 
+enum MediaAssetKind {
+  COVER
+  GALLERY
+  AUDIO
+}
+
 model User {
   id                 String              @id @default(cuid())
   name               String?
@@ -40,6 +46,7 @@ model User {
   sessions           Session[]
   emailOtpChallenges EmailOtpChallenge[]
   weddingProjects    WeddingProject[]
+  mediaAssets        MediaAsset[]
 }
 
 model Account {
@@ -127,7 +134,31 @@ model WeddingProject {
   publishedAt     DateTime?
   expiresAt       DateTime?
   owner           User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  mediaAssets     MediaAsset[]
 
   @@unique([ownerId, clientDraftId])
   @@index([ownerId, updatedAt])
+}
+
+model MediaAsset {
+  id               String         @id @default(cuid())
+  ownerId          String
+  projectId        String
+  kind             MediaAssetKind
+  storageKey       String         @unique @db.VarChar(500)
+  originalFilename String         @db.VarChar(255)
+  contentType      String         @db.VarChar(100)
+  bytes            Int
+  width            Int?
+  height           Int?
+  durationSeconds  Int?
+  sortOrder        Int            @default(0)
+  enabled          Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  owner            User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project          WeddingProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, kind, sortOrder])
+  @@index([ownerId, createdAt])
 }
