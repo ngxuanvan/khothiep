@@ -1,16 +1,14 @@
 import { auth } from "@/auth";
+import {
+  ApiRequestError,
+  assertSameOrigin,
+  readBoundedJson,
+} from "@/lib/request-security";
 import { requireSessionUserId } from "@/lib/wedding-project-service";
 import { ProjectServiceError } from "@/lib/wedding-project-service";
 import { ZodError } from "zod";
 
-const MAX_JSON_BYTES = 512 * 1024;
-
-export class ApiRequestError extends Error {
-  constructor(public readonly status: number, message: string) {
-    super(message);
-    this.name = "ApiRequestError";
-  }
-}
+export { ApiRequestError, assertSameOrigin, readBoundedJson };
 
 export async function requireApiUserId() {
   const session = await auth();
@@ -18,36 +16,6 @@ export async function requireApiUserId() {
     return requireSessionUserId(session);
   } catch {
     throw new ApiRequestError(401, "Bạn cần đăng nhập để tiếp tục.");
-  }
-}
-
-export function assertSameOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("host");
-  if (!origin || !host) throw new ApiRequestError(403, "Yêu cầu không hợp lệ.");
-
-  let originHost = "";
-  try {
-    originHost = new URL(origin).host;
-  } catch {
-    throw new ApiRequestError(403, "Yêu cầu không hợp lệ.");
-  }
-  if (originHost !== host) throw new ApiRequestError(403, "Yêu cầu khác nguồn đã bị từ chối.");
-}
-
-export async function readBoundedJson(request: Request) {
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BYTES) {
-    throw new ApiRequestError(413, "Dữ liệu gửi lên quá lớn.");
-  }
-  const body = await request.text();
-  if (new TextEncoder().encode(body).byteLength > MAX_JSON_BYTES) {
-    throw new ApiRequestError(413, "Dữ liệu gửi lên quá lớn.");
-  }
-  try {
-    return JSON.parse(body) as unknown;
-  } catch {
-    throw new ApiRequestError(400, "Dữ liệu JSON không hợp lệ.");
   }
 }
 
