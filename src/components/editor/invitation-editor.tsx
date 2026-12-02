@@ -20,6 +20,7 @@ import {
   DraftStorageIntegrityError,
   loadDrafts,
   parseDraftEnvelope,
+  toPersistableInvitationData,
   upsertDraft,
   validateInvitationData,
   type InvitationDraft,
@@ -50,10 +51,26 @@ const galleryOptions = [
 ] as const;
 
 type SaveStatus = "loading" | "editing" | "saving" | "saved" | "error" | "restored";
+type ServerSyncStatus = "idle" | "syncing" | "synced" | "error" | "conflict";
+
+interface ServerProjectReference {
+  id: string;
+  clientDraftId: string | null;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ServerConflictProject {
+  revision: number;
+  content: InvitationData;
+  updatedAt: string;
+}
 
 interface InvitationEditorProps {
   template: WeddingTemplate;
   initialData: InvitationData;
+  serverProject?: ServerProjectReference;
 }
 
 interface FieldProps {
@@ -165,6 +182,22 @@ function StatusBadge({ status }: { status: SaveStatus }) {
   return <span role="status" className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold ${tone}`}>{copy[status]}</span>;
 }
 
+function ServerStatusBadge({ status }: { status: ServerSyncStatus }) {
+  const copy: Record<ServerSyncStatus, string> = {
+    idle: "Tài khoản: chờ đồng bộ",
+    syncing: "Tài khoản: đang lưu…",
+    synced: "Tài khoản: đã đồng bộ",
+    error: "Tài khoản: chưa thể lưu",
+    conflict: "Tài khoản: có xung đột",
+  };
+  const tone = status === "error" || status === "conflict"
+    ? "bg-red-50 text-red-700"
+    : status === "synced"
+      ? "bg-emerald-50 text-emerald-700"
+      : "bg-[#f5f1f2] text-[#6c6367]";
+  return <span role="status" className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold ${tone}`}>{copy[status]}</span>;
+}
+
 function storageErrorMessage(error: unknown) {
   if (error instanceof DraftStorageIntegrityError) {
     return "KhoThiệp phát hiện dữ liệu nháp không hợp lệ và đã giữ nguyên dữ liệu đó. Hãy sao lưu hoặc xử lý dữ liệu cũ trước khi lưu tiếp.";
@@ -172,7 +205,7 @@ function storageErrorMessage(error: unknown) {
   return "Trình duyệt không thể lưu bản nháp. Bộ nhớ có thể đã đầy hoặc đang bị chặn.";
 }
 
-export function InvitationEditor({ template, initialData }: InvitationEditorProps) {
+export function InvitationEditor({ template, initialData, serverProject }: InvitationEditorProps) {
   const [data, setData] = useState(initialData);
   const [activeStep, setActiveStep] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -181,11 +214,16 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
   const [draftId, setDraftId] = useState("");
   const [createdAt, setCreatedAt] = useState("");
   const [conflictDraft, setConflictDraft] = useState<InvitationDraft | null>(null);
+  const [serverSyncStatus, setServerSyncStatus] = useState<ServerSyncStatus>(serverProject ? "synced" : "idle");
+  const [serverConflict, setServerConflict] = useState<ServerConflictProject | null>(null);
   const initialized = useRef(false);
   const lastSaved = useRef("");
   const lastSavedAt = useRef("");
   const currentData = useRef(data);
   const previewReturnFocus = useRef<HTMLButtonElement | null>(null);
+  const serverRevision = useRef(serverProject?.revision ?? 0);
+  const serverConflictRef = useRef<ServerConflictProject | null>(null);
+  const serverSyncQueue = useRef<Promise<void>>(Promise.resolve());
 
   useLayoutEffect(() => {
     currentData.current = data;
@@ -201,6 +239,50 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
       initialized.current = true;
 
       const result = loadDrafts(window.localStorage);
+      if (serverProject) {
+        const serverDraftId = serverProject.clientDraftId ?? `server-${serverProject.id}`;
+        const localMirror = result.drafts.find(
+          (draft) => draft.id === serverDraftId && draft.templateSlug === template.slug,
+        );
+        setDraftId(serverDraftId);
+        setCreatedAt(localMirror?.createdAt ?? serverProject.createdAt);
+        lastSaved.current = JSON.stringify(initialData);
+        lastSavedAt.current = serverProject.updatedAt;
+
+        if (
+          localMirror &&
+          localMirror.updatedAt > serverProject.updatedAt &&
+          JSON.stringify(localMirror.data) !== JSON.stringify(toPersistableInvitationData(initialData))
+        ) {
+          setConflictDraft({
+            ...localMirror,
+            data: { ...localMirror.data, wishes: initialData.wishes, bank: initialData.bank },
+          });
+          setStatus("editing");
+          setNotice("Bản nháp trên trình duyệt mới hơn bản trong tài khoản. Hãy chọn phiên bản muốn giữ.");
+        } else {
+          try {
+            const saved = upsertDraft(window.localStorage, {
+              id: serverDraftId,
+              templateSlug: template.slug,
+              data: initialData,
+              createdAt: localMirror?.createdAt ?? serverProject.createdAt,
+              updatedAt: serverProject.updatedAt,
+              schemaVersion: DRAFT_SCHEMA_VERSION,
+            });
+            lastSavedAt.current = saved.updatedAt;
+            setStatus("restored");
+          } catch (error) {
+            setStatus("error");
+            setNotice(storageErrorMessage(error));
+          }
+        }
+        if (result.corrupted) {
+          setNotice("Một phần dữ liệu nháp cũ không hợp lệ đã được bỏ qua. Dữ liệu gốc vẫn được giữ nguyên.");
+        }
+        return;
+      }
+
       const requestedId = new URLSearchParams(window.location.search).get("draft");
       const restored = requestedId
         ? result.drafts.find((draft) => draft.id === requestedId && draft.templateSlug === template.slug)
@@ -245,7 +327,47 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [initialData, template.slug]);
+  }, [initialData, serverProject, template.slug]);
+
+  const enqueueServerSync = useCallback((nextData: InvitationData, forcedRevision?: number) => {
+    if (!serverProject) return;
+    setServerSyncStatus("syncing");
+    serverSyncQueue.current = serverSyncQueue.current.then(async () => {
+      if (serverConflictRef.current && forcedRevision === undefined) {
+        setServerSyncStatus("conflict");
+        return;
+      }
+      const baseRevision = forcedRevision ?? serverRevision.current;
+      try {
+        const response = await fetch(`/api/projects/${serverProject.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            baseRevision,
+            content: toPersistableInvitationData(nextData),
+          }),
+        });
+        const payload = await response.json();
+        if (response.status === 409 && payload.project) {
+          const conflict: ServerConflictProject = {
+            revision: payload.project.revision,
+            content: payload.project.content,
+            updatedAt: payload.project.updatedAt,
+          };
+          serverConflictRef.current = conflict;
+          setServerConflict(conflict);
+          setServerSyncStatus("conflict");
+          return;
+        }
+        if (!response.ok) throw new Error(payload.error || "Không thể đồng bộ thiệp vào tài khoản.");
+        serverRevision.current = payload.project.revision;
+        setServerSyncStatus("synced");
+      } catch (error) {
+        setServerSyncStatus("error");
+        setNotice(error instanceof Error ? error.message : "Không thể đồng bộ thiệp vào tài khoản.");
+      }
+    });
+  }, [serverProject]);
 
   const persist = useCallback((
     nextData: InvitationData,
@@ -278,6 +400,7 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
       lastSaved.current = JSON.stringify(nextData);
       lastSavedAt.current = saved.updatedAt;
       setStatus("saved");
+      enqueueServerSync(nextData);
       if (source === "manual") setNotice("Bản nháp đã được lưu trong trình duyệt trên thiết bị này.");
       return true;
     } catch (error) {
@@ -285,7 +408,7 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
       setNotice(storageErrorMessage(error));
       return false;
     }
-  }, [conflictDraft, createdAt, draftId, template.slug]);
+  }, [conflictDraft, createdAt, draftId, enqueueServerSync, template.slug]);
 
   useEffect(() => {
     if (!draftId || !createdAt || conflictDraft) return;
@@ -375,6 +498,7 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
     setData(conflictDraft.data);
     lastSaved.current = JSON.stringify(conflictDraft.data);
     lastSavedAt.current = conflictDraft.updatedAt;
+    enqueueServerSync(conflictDraft.data);
     setConflictDraft(null);
     setStatus("restored");
     setNotice("Đã nạp phiên bản mới hơn từ tab khác.");
@@ -386,6 +510,47 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
     if (persist(currentData.current, "conflict")) {
       setNotice("Đã giữ và lưu nội dung của tab hiện tại.");
     }
+  };
+
+  const useServerConflictVersion = () => {
+    if (!serverConflict || !draftId || !createdAt) return;
+    const serverData = {
+      ...serverConflict.content,
+      wishes: initialData.wishes,
+      bank: initialData.bank,
+    };
+    setData(serverData);
+    try {
+      const saved = upsertDraft(window.localStorage, {
+        id: draftId,
+        templateSlug: template.slug,
+        data: serverData,
+        createdAt,
+        updatedAt: serverConflict.updatedAt,
+        schemaVersion: DRAFT_SCHEMA_VERSION,
+      });
+      lastSaved.current = JSON.stringify(serverData);
+      lastSavedAt.current = saved.updatedAt;
+      serverRevision.current = serverConflict.revision;
+      serverConflictRef.current = null;
+      setServerConflict(null);
+      setServerSyncStatus("synced");
+      setStatus("restored");
+      setNotice("Đã dùng phiên bản đang lưu trong tài khoản.");
+    } catch (error) {
+      setStatus("error");
+      setNotice(storageErrorMessage(error));
+    }
+  };
+
+  const keepLocalServerVersion = () => {
+    if (!serverConflict) return;
+    const baseRevision = serverConflict.revision;
+    serverRevision.current = baseRevision;
+    serverConflictRef.current = null;
+    setServerConflict(null);
+    enqueueServerSync(currentData.current, baseRevision);
+    setNotice("Đang ghi phiên bản bạn đang chỉnh lên tài khoản.");
   };
 
   const update = <K extends keyof InvitationData,>(key: K, value: InvitationData[K]) => {
@@ -534,6 +699,7 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <StatusBadge status={status} />
+            {serverProject && <ServerStatusBadge status={serverSyncStatus} />}
             <Link href="/ban-nhap" className="inline-flex min-h-10 items-center rounded-full px-3 text-xs font-semibold text-[#5f585c] hover:bg-[#f5f1f2]">Bản nháp của tôi</Link>
             <button type="button" onClick={() => persist(data, "manual")} className="inline-flex min-h-10 items-center rounded-full bg-[#1c171a] px-4 text-xs font-semibold text-white hover:bg-black">Lưu bản nháp</button>
           </div>
@@ -546,6 +712,17 @@ export function InvitationEditor({ template, initialData }: InvitationEditorProp
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={acceptIncomingDraft} className="inline-flex min-h-11 items-center rounded-full bg-amber-900 px-4 font-semibold text-white">Nạp phiên bản mới</button>
               <button type="button" onClick={keepCurrentDraft} className="inline-flex min-h-11 items-center rounded-full bg-white px-4 font-semibold text-amber-950 ring-1 ring-amber-300">Giữ nội dung tab này</button>
+            </div>
+          </div>
+        )}
+
+        {serverConflict && (
+          <div role="alert" className="mb-4 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-950">
+            <strong className="font-semibold">Thiệp trong tài khoản đã được sửa ở nơi khác.</strong>
+            <p className="mt-1 leading-relaxed">KhoThiệp không tự gộp hoặc ghi đè. Hãy chọn một phiên bản để tiếp tục.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={useServerConflictVersion} className="inline-flex min-h-11 items-center rounded-full bg-red-900 px-4 font-semibold text-white">Dùng bản trong tài khoản</button>
+              <button type="button" onClick={keepLocalServerVersion} className="inline-flex min-h-11 items-center rounded-full bg-white px-4 font-semibold text-red-950 ring-1 ring-red-300">Giữ bản đang chỉnh</button>
             </div>
           </div>
         )}
