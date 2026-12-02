@@ -4,6 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "mailpit": "mailpit --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025",
+    "test:otp-local": "node scripts/test-email-otp-local.mjs",
+    "test:otp-link-google": "node scripts/test-email-otp-local.mjs --link-google",
+    "test:otp-login-linked": "node scripts/test-email-otp-local.mjs --login-linked-google",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

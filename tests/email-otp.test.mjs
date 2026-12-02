@@ -12,6 +12,10 @@ import {
   OtpPolicyError,
   resolveOtpTarget,
 } from "../src/lib/email-otp-policy.ts";
+import {
+  getLocalMailpitUrl,
+  isEmailDeliveryConfigured,
+} from "../src/lib/email-provider.ts";
 
 process.env.AUTH_OTP_SECRET = "test-only-secret-with-at-least-32-characters";
 
@@ -153,4 +157,36 @@ test("rate limit cho phép đến ngưỡng và từ chối lần kế tiếp", 
   assert.equal(isRateLimitExceeded(4, 3), true);
   assert.equal(isRateLimitExceeded(30, 30), false);
   assert.equal(isRateLimitExceeded(31, 30), true);
+});
+
+test("Mailpit chỉ được cấu hình trên loopback ngoài production", () => {
+  const original = {
+    nodeEnv: process.env.NODE_ENV,
+    provider: process.env.EMAIL_PROVIDER,
+    url: process.env.MAILPIT_URL,
+  };
+
+  try {
+    process.env.NODE_ENV = "development";
+    process.env.EMAIL_PROVIDER = "mailpit";
+    process.env.MAILPIT_URL = "http://127.0.0.1:8025";
+    assert.equal(getLocalMailpitUrl()?.origin, "http://127.0.0.1:8025");
+    assert.equal(isEmailDeliveryConfigured(), true);
+
+    process.env.MAILPIT_URL = "http://mailpit.example.com:8025";
+    assert.equal(getLocalMailpitUrl(), undefined);
+    assert.equal(isEmailDeliveryConfigured(), false);
+
+    process.env.NODE_ENV = "production";
+    process.env.MAILPIT_URL = "http://127.0.0.1:8025";
+    assert.equal(getLocalMailpitUrl(), undefined);
+    assert.equal(isEmailDeliveryConfigured(), false);
+  } finally {
+    if (original.nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = original.nodeEnv;
+    if (original.provider === undefined) delete process.env.EMAIL_PROVIDER;
+    else process.env.EMAIL_PROVIDER = original.provider;
+    if (original.url === undefined) delete process.env.MAILPIT_URL;
+    else process.env.MAILPIT_URL = original.url;
+  }
 });
