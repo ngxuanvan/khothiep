@@ -14,6 +14,20 @@ enum UserRole {
 
 enum WeddingProjectStatus {
   DRAFT
+  PUBLISHED
+  UNPUBLISHED
+  EXPIRED
+}
+
+enum RsvpAttendance {
+  ATTENDING
+  DECLINED
+}
+
+enum WishStatus {
+  PENDING
+  APPROVED
+  HIDDEN
 }
 
 enum EmailOtpPurpose {
@@ -126,6 +140,10 @@ model WeddingProject {
   templateSlug    String               @db.VarChar(100)
   templateVersion Int                  @default(1)
   status          WeddingProjectStatus @default(DRAFT)
+  publicSlug      String?              @unique @db.VarChar(64)
+  seoIndexEnabled Boolean              @default(false)
+  wishesEnabled   Boolean              @default(true)
+  rsvpEnabled     Boolean              @default(true)
   content         Json
   contentVersion  Int                  @default(1)
   revision        Int                  @default(1)
@@ -135,9 +153,12 @@ model WeddingProject {
   expiresAt       DateTime?
   owner           User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   mediaAssets     MediaAsset[]
+  rsvpResponses   RsvpResponse[]
+  weddingWishes   WeddingWish[]
 
   @@unique([ownerId, clientDraftId])
   @@index([ownerId, updatedAt])
+  @@index([status, expiresAt])
 }
 
 model MediaAsset {
@@ -161,4 +182,47 @@ model MediaAsset {
 
   @@index([projectId, kind, sortOrder])
   @@index([ownerId, createdAt])
+}
+
+model RsvpResponse {
+  id                String           @id @default(cuid())
+  projectId         String
+  submissionKeyHash String           @db.VarChar(64)
+  guestName         String           @db.VarChar(120)
+  attendance        RsvpAttendance
+  guestCount        Int              @default(1)
+  message           String?          @db.VarChar(500)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  project           WeddingProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, submissionKeyHash])
+  @@index([projectId, createdAt])
+}
+
+model WeddingWish {
+  id                String         @id @default(cuid())
+  projectId         String
+  submissionKeyHash String         @db.VarChar(64)
+  guestName         String         @db.VarChar(120)
+  message           String         @db.VarChar(400)
+  status            WishStatus     @default(PENDING)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  project           WeddingProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, submissionKeyHash])
+  @@index([projectId, status, createdAt])
+}
+
+model PublicRateLimit {
+  id          String   @id @default(cuid())
+  action      String   @db.VarChar(80)
+  keyHash     String   @db.VarChar(64)
+  windowStart DateTime
+  count       Int      @default(1)
+  expiresAt   DateTime
+
+  @@unique([action, keyHash, windowStart])
+  @@index([expiresAt])
 }

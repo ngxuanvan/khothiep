@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { ReactNode } from "react";
 import { Countdown } from "@/components/invitation/countdown";
 import { DemoRsvp, DemoWishForm } from "@/components/invitation/demo-interactions";
 import type {
@@ -12,8 +13,12 @@ import styles from "./invitation-renderer.module.css";
 interface InvitationRendererProps {
   template: WeddingTemplate;
   invitationData: InvitationData;
-  mode?: "demo" | "editor";
+  mode?: "demo" | "editor" | "published";
   mediaAssets?: SafeMediaAsset[];
+  rsvpForm?: ReactNode;
+  wishForm?: ReactNode;
+  wishesEnabled?: boolean;
+  rsvpEnabled?: boolean;
 }
 
 function coverDetails(template: WeddingTemplate, data: InvitationData, mediaAssets: SafeMediaAsset[] = []) {
@@ -154,6 +159,7 @@ function TraditionalHero({ template, invitationData: data, mediaAssets }: Invita
 }
 
 function DemoNotice({ mode }: Pick<InvitationRendererProps, "mode">) {
+  if (mode === "published") return null;
   return (
     <aside className={styles.demoNotice} aria-label="Thông báo bản demo">
       {mode === "editor"
@@ -315,22 +321,25 @@ function MapSection({ invitationData }: InvitationRendererProps) {
   );
 }
 
-function RsvpSection({ invitationData: data }: InvitationRendererProps) {
+function RsvpSection({ invitationData: data, mode, rsvpForm }: InvitationRendererProps) {
   return (
     <section className={`${styles.section} ${styles.interactionSection}`}>
       <div>
         <p className={styles.sectionKicker}>Phản hồi trước ngày cưới</p>
         <h2>Bạn sẽ đến chung vui chứ?</h2>
         <p>
-          Phản hồi mẫu giúp {data.groom} và {data.bride} hình dung trải nghiệm RSVP. Dữ liệu không được lưu.
+          {mode === "published"
+            ? `Xác nhận giúp ${data.groom} và ${data.bride} chuẩn bị đón tiếp bạn chu đáo hơn.`
+            : `Phản hồi mẫu giúp ${data.groom} và ${data.bride} hình dung trải nghiệm RSVP. Dữ liệu không được lưu.`}
         </p>
       </div>
-      <DemoRsvp />
+      {mode === "published" ? rsvpForm : <DemoRsvp />}
     </section>
   );
 }
 
-function WishesSection({ invitationData }: InvitationRendererProps) {
+function WishesSection({ invitationData, mode, wishForm, wishesEnabled = true }: InvitationRendererProps) {
+  if (mode === "published" && !wishesEnabled) return null;
   return (
     <section className={`${styles.section} ${styles.wishesSection}`}>
       <div className={styles.wishIntro}>
@@ -345,7 +354,7 @@ function WishesSection({ invitationData }: InvitationRendererProps) {
           </blockquote>
         ))}
       </div>
-      <DemoWishForm />
+      {mode === "published" ? (wishesEnabled ? wishForm : null) : <DemoWishForm />}
     </section>
   );
 }
@@ -420,14 +429,14 @@ function GiftSection({ invitationData }: InvitationRendererProps) {
   );
 }
 
-function InvitationFooter({ invitationData: data }: InvitationRendererProps) {
+function InvitationFooter({ invitationData: data, mode }: InvitationRendererProps) {
   return (
     <footer className={styles.invitationFooter}>
       <p>Cảm ơn bạn đã dành thời gian cho ngày vui của chúng mình.</p>
       <strong>
         {data.groom} &amp; {data.bride}
       </strong>
-      <span>Thiệp mẫu được tạo bởi KhoThiệp</span>
+      <span>{mode === "published" ? "Thiệp cưới được tạo bởi KhoThiệp" : "Thiệp mẫu được tạo bởi KhoThiệp"}</span>
     </footer>
   );
 }
@@ -437,6 +446,10 @@ export function InvitationRenderer({
   invitationData,
   mode = "demo",
   mediaAssets = [],
+  rsvpForm,
+  wishForm,
+  wishesEnabled = true,
+  rsvpEnabled = true,
 }: InvitationRendererProps) {
   const sections = new Set<InvitationSection>(template.availableSections);
   const has = (section: InvitationSection) => sections.has(section);
@@ -448,8 +461,8 @@ export function InvitationRenderer({
     countdown: has("countdown") ? <CountdownSection template={template} invitationData={invitationData} /> : null,
     gallery: has("gallery") ? <GallerySection template={template} invitationData={invitationData} mediaAssets={mediaAssets} /> : null,
     map: has("map") ? <MapSection template={template} invitationData={invitationData} /> : null,
-    rsvp: has("rsvp") ? <RsvpSection template={template} invitationData={invitationData} /> : null,
-    wishes: has("wishes") ? <WishesSection template={template} invitationData={invitationData} /> : null,
+    rsvp: has("rsvp") && (mode !== "published" || rsvpEnabled) ? <RsvpSection template={template} invitationData={invitationData} mode={mode} rsvpForm={rsvpForm} /> : null,
+    wishes: has("wishes") ? <WishesSection template={template} invitationData={invitationData} mode={mode} wishForm={wishForm} wishesEnabled={wishesEnabled} /> : null,
     gift: has("gift") ? <GiftSection template={template} invitationData={invitationData} /> : null,
   };
 
@@ -469,7 +482,7 @@ export function InvitationRenderer({
         </div>
         {sectionComponents.rsvp}
         {sectionComponents.wishes}
-        <InvitationFooter template={template} invitationData={invitationData} />
+        <InvitationFooter template={template} invitationData={invitationData} mode={mode} />
       </main>
     );
   }
@@ -489,7 +502,7 @@ export function InvitationRenderer({
         {sectionComponents.gift}
         {sectionComponents.rsvp}
         {sectionComponents.wishes}
-        <InvitationFooter template={template} invitationData={invitationData} />
+        <InvitationFooter template={template} invitationData={invitationData} mode={mode} />
       </main>
     );
   }
@@ -508,7 +521,7 @@ export function InvitationRenderer({
       </div>
       {sectionComponents.rsvp}
       {sectionComponents.wishes}
-      <InvitationFooter template={template} invitationData={invitationData} />
+      <InvitationFooter template={template} invitationData={invitationData} mode={mode} />
     </main>
   );
 }

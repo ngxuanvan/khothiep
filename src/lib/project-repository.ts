@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, WeddingProjectStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type {
   InvitationContent,
@@ -13,7 +13,11 @@ function toProjectRecord(value: {
   title: string;
   templateSlug: string;
   templateVersion: number;
-  status: "DRAFT";
+  status: WeddingProjectStatus;
+  publicSlug: string | null;
+  seoIndexEnabled: boolean;
+  wishesEnabled: boolean;
+  rsvpEnabled: boolean;
   content: Prisma.JsonValue;
   contentVersion: number;
   revision: number;
