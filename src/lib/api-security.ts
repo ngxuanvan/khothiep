@@ -9,6 +9,8 @@ import { ProjectServiceError } from "@/lib/wedding-project-service";
 import { ZodError } from "zod";
 import { MediaStorageConfigurationError } from "@/lib/media-storage";
 import { MediaValidationError } from "@/lib/media-validation";
+import { effectiveProjectStatus } from "@/lib/public-invitation";
+import type { WeddingProjectStatus } from "@prisma/client";
 
 export { ApiRequestError, assertSameOrigin, readBoundedJson };
 
@@ -55,7 +57,7 @@ export function apiErrorResponse(error: unknown) {
       { status: 400 },
     );
   }
-  if (error instanceof Error && error.name === "RateLimitError") {
+  if (error instanceof Error && (error.name === "RateLimitError" || error.name === "PublicRateLimitError")) {
     return Response.json({ error: error.message }, { status: 429 });
   }
   return Response.json({ error: "Không thể xử lý yêu cầu lúc này." }, { status: 500 });
@@ -75,6 +77,10 @@ export function toSafeProject(project: {
   updatedAt: Date;
   publishedAt: Date | null;
   expiresAt: Date | null;
+  publicSlug?: string | null;
+  seoIndexEnabled?: boolean;
+  wishesEnabled?: boolean;
+  rsvpEnabled?: boolean;
 }) {
   return {
     id: project.id,
@@ -82,7 +88,7 @@ export function toSafeProject(project: {
     title: project.title,
     templateSlug: project.templateSlug,
     templateVersion: project.templateVersion,
-    status: project.status,
+    status: effectiveProjectStatus(project.status as WeddingProjectStatus, project.expiresAt),
     content: project.content,
     contentVersion: project.contentVersion,
     revision: project.revision,
@@ -90,5 +96,9 @@ export function toSafeProject(project: {
     updatedAt: project.updatedAt,
     publishedAt: project.publishedAt,
     expiresAt: project.expiresAt,
+    publicSlug: project.publicSlug ?? null,
+    seoIndexEnabled: project.seoIndexEnabled ?? false,
+    wishesEnabled: project.wishesEnabled ?? true,
+    rsvpEnabled: project.rsvpEnabled ?? true,
   };
 }

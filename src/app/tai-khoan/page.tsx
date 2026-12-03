@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, authProviderState, signIn, signOut } from "@/auth";
 import { SiteFooter } from "@/components/site-footer";
@@ -53,7 +54,7 @@ export default async function AccountPage() {
                 {user.emailOtpEnabledAt ? (
                   <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">Đã liên kết</span>
                 ) : session.user.email ? (
-                  <a href="/dang-nhap/email?intent=link" className="inline-flex min-h-11 items-center rounded-full border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand/5">Kích hoạt Email</a>
+                  <Link href="/dang-nhap/email?intent=link" className="inline-flex min-h-11 items-center rounded-full border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand/5">Kích hoạt Email</Link>
                 ) : (
                   <span className="text-sm text-[#746c70]">Cần thêm email</span>
                 )}
@@ -72,7 +73,7 @@ export default async function AccountPage() {
             <p className="mt-3 text-xs leading-relaxed text-[#7a7276]">KhoThiệp không tự gộp hai tài khoản chỉ vì trùng email. Việc liên kết cần session đang đăng nhập và xác minh phương thức mới.</p>
           </section>
           <div className="mt-7 flex flex-wrap gap-3">
-            <a href="/dashboard" className="inline-flex min-h-11 items-center rounded-full bg-brand-contrast px-5 text-sm font-semibold text-white">Quản lý thiệp</a>
+            <Link href="/dashboard" className="inline-flex min-h-11 items-center rounded-full bg-brand-contrast px-5 text-sm font-semibold text-white">Quản lý thiệp</Link>
             <form action={logOut}>
               <button type="submit" className="inline-flex min-h-11 items-center rounded-full border border-black/10 px-5 text-sm font-semibold text-[#1c171a] hover:bg-[#f5f1f2]">Đăng xuất</button>
             </form>

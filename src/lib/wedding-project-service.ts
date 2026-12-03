@@ -3,6 +3,8 @@ import type {
   LocalDraftImport,
   ProjectUpdateInput,
 } from "./wedding-project-schema.ts";
+import type { WeddingProjectStatus } from "@prisma/client";
+import { validatePublishableContent } from "./public-invitation.ts";
 
 export interface ProjectRecord {
   id: string;
@@ -11,7 +13,11 @@ export interface ProjectRecord {
   title: string;
   templateSlug: string;
   templateVersion: number;
-  status: "DRAFT";
+  status: WeddingProjectStatus;
+  publicSlug: string | null;
+  seoIndexEnabled: boolean;
+  wishesEnabled: boolean;
+  rsvpEnabled: boolean;
   content: InvitationContent;
   contentVersion: number;
   revision: number;
@@ -35,11 +41,11 @@ export interface ProjectRepository {
 }
 
 export class ProjectServiceError extends Error {
-  readonly code: "UNAUTHORIZED" | "NOT_FOUND" | "CONFLICT" | "BAD_CONFIRMATION";
+  readonly code: "UNAUTHORIZED" | "NOT_FOUND" | "CONFLICT" | "BAD_CONFIRMATION" | "INVALID_CONTENT";
   readonly project?: ProjectRecord;
 
   constructor(
-    code: "UNAUTHORIZED" | "NOT_FOUND" | "CONFLICT" | "BAD_CONFIRMATION",
+    code: "UNAUTHORIZED" | "NOT_FOUND" | "CONFLICT" | "BAD_CONFIRMATION" | "INVALID_CONTENT",
     message: string,
     project?: ProjectRecord,
   ) {
@@ -91,6 +97,14 @@ export async function updateOwnedProject(
   input: ProjectUpdateInput,
   repository: ProjectRepository,
 ) {
+  if (input.content) {
+    const current = await repository.findOwned(ownerId, projectId);
+    if (!current) throw new ProjectServiceError("NOT_FOUND", "Không tìm thấy thiệp thuộc tài khoản này.");
+    if (current.status === "PUBLISHED") {
+      const message = validatePublishableContent(input.content);
+      if (message) throw new ProjectServiceError("INVALID_CONTENT", message);
+    }
+  }
   const updated = await repository.updateIfRevision(
     ownerId,
     projectId,

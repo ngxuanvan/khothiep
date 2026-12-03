@@ -30,6 +30,10 @@ function project(overrides = {}) {
     templateSlug: "tinh-yeu-toi-gian",
     templateVersion: 1,
     status: "DRAFT",
+    publicSlug: null,
+    seoIndexEnabled: false,
+    wishesEnabled: true,
+    rsvpEnabled: true,
     content: demoContent(),
     contentVersion: 1,
     revision: 2,
@@ -122,6 +126,13 @@ test("revision cũ trả về xung đột và phiên bản server hiện tại",
     updateOwnedProject("user-a", "project-a", input, repo),
     (error) => error instanceof ProjectServiceError && error.code === "CONFLICT" && error.project?.revision === 2,
   );
+});
+
+test("thiệp đã xuất bản không được lưu nội dung thiếu hoặc ngày giờ sai", async () => {
+  const repo = repository([project({ status: "PUBLISHED" })]);
+  await assert.rejects(updateOwnedProject("user-a", "project-a", { baseRevision: 2, content: { ...demoContent(), groom: "" } }, repo), (error) => error.code === "INVALID_CONTENT");
+  assert.equal(repo.records[0].revision, 2);
+  assert.notEqual(repo.records[0].content.groom, "");
 });
 
 test("schema từ chối field lạ, HTML và mảng vượt giới hạn", () => {

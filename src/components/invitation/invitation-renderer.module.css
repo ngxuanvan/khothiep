@@ -396,6 +396,7 @@
 }
 
 .renderer :global(.invite-demo-form input[type="text"]),
+.renderer :global(.invite-demo-form input[type="number"]),
 .renderer :global(.invite-demo-form input:not([type])),
 .renderer :global(.invite-demo-form textarea) {
   width: 100%;

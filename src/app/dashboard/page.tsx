@@ -5,6 +5,7 @@ import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { listOwnedProjects } from "@/lib/project-repository";
+import { effectiveProjectStatus } from "@/lib/public-invitation";
 
 export const metadata: Metadata = {
   title: "Quản lý thiệp",
@@ -21,7 +22,8 @@ export default async function DashboardPage() {
     clientDraftId: project.clientDraftId,
     title: project.title,
     templateSlug: project.templateSlug,
-    status: project.status,
+    status: effectiveProjectStatus(project.status, project.expiresAt),
+    publicSlug: project.publicSlug,
     revision: project.revision,
     updatedAt: project.updatedAt.toISOString(),
   }));

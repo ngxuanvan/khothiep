@@ -659,7 +659,7 @@ export function InvitationEditor({ template, initialData, serverProject, initial
       <EditorSection title={steps[5].title} description={steps[5].description}>
         <div className={`rounded-3xl p-5 ${issues.length === 0 ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-950"}`}>
           <strong className="font-heading text-lg">{issues.length === 0 ? "Bản nháp đã đủ thông tin chính" : `Còn ${issues.length} mục cần kiểm tra`}</strong>
-          <p className="mt-2 text-sm leading-relaxed">{issues.length === 0 ? "Bạn có thể lưu lại và tiếp tục khi KhoThiệp bổ sung xuất bản ở giai đoạn sau." : "Bản nháp vẫn có thể lưu. Hãy hoàn thiện các mục dưới đây trước khi xuất bản trong tương lai."}</p>
+          <p className="mt-2 text-sm leading-relaxed">{issues.length === 0 ? "Lưu thiệp vào tài khoản, sau đó mở “Xuất bản & khách mời” trong trang Quản lý thiệp." : "Bản nháp vẫn có thể lưu. Hãy hoàn thiện các mục dưới đây trước khi xuất bản."}</p>
           {issues.length > 0 && <ul className="mt-4 space-y-2 text-sm">{issues.map((issue) => <li key={`${issue.path}-${issue.message}`}>• {issue.message}</li>)}</ul>}
         </div>
         <dl className="grid gap-3 rounded-3xl border border-black/[0.08] bg-white p-5 text-sm sm:grid-cols-2">
@@ -668,7 +668,7 @@ export function InvitationEditor({ template, initialData, serverProject, initial
           <div><dt className="text-[#7a7276]">Số sự kiện</dt><dd className="mt-1 font-semibold text-[#1c171a]">{data.events.length}</dd></div>
           <div><dt className="text-[#7a7276]">Mẫu thiệp</dt><dd className="mt-1 font-semibold text-[#1c171a]">{template.name}</dd></div>
         </dl>
-        <div className="rounded-2xl border border-brand/20 bg-[#fff8f8] p-4 text-sm leading-relaxed text-[#6c3b43]">Đây là trải nghiệm chỉnh sửa local cho cả gói {template.tier}. Chưa có thanh toán, cấp quyền thương mại hoặc xuất bản công khai.</div>
+        <div className="rounded-2xl border border-brand/20 bg-[#fff8f8] p-4 text-sm leading-relaxed text-[#6c3b43]">Bạn đang chỉnh sửa mẫu thuộc gói {template.tier}. Các gói hiện chỉ là thông tin mẫu, chưa có thanh toán hoặc cấp quyền trả phí.</div>
       </EditorSection>
     );
   };
