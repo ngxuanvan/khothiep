@@ -11,6 +11,8 @@ import {
 } from "@/lib/templates";
 import { prismaProjectRepository } from "@/lib/project-repository";
 import { invitationContentSchema } from "@/lib/wedding-project-schema";
+import { listOwnedMediaAssets } from "@/lib/media-service";
+import { toSafeMediaAsset, type SafeMediaAsset } from "@/lib/media-assets";
 
 interface EditorPageProps {
   params: Promise<{ slug: string }>;
@@ -48,6 +50,7 @@ export default async function EditorPage({ params, searchParams }: EditorPagePro
   let serverProject:
     | { id: string; clientDraftId: string | null; revision: number; createdAt: string; updatedAt: string }
     | undefined;
+  let initialMediaAssets: SafeMediaAsset[] = [];
 
   if (projectId) {
     const session = await auth();
@@ -70,12 +73,13 @@ export default async function EditorPage({ params, searchParams }: EditorPagePro
       createdAt: project.createdAt.toISOString(),
       updatedAt: project.updatedAt.toISOString(),
     };
+    initialMediaAssets = (await listOwnedMediaAssets(session.user.id, project.id)).map(toSafeMediaAsset);
   }
 
   return (
     <>
       <SiteHeader />
-      <InvitationEditor template={template} initialData={initialData} serverProject={serverProject} />
+      <InvitationEditor template={template} initialData={initialData} serverProject={serverProject} initialMediaAssets={initialMediaAssets} />
       <SiteFooter />
     </>
   );

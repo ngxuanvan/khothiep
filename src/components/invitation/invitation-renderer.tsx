@@ -6,12 +6,21 @@ import type {
   InvitationSection,
   WeddingTemplate,
 } from "@/lib/templates";
+import type { SafeMediaAsset } from "@/lib/media-assets";
 import styles from "./invitation-renderer.module.css";
 
 interface InvitationRendererProps {
   template: WeddingTemplate;
   invitationData: InvitationData;
   mode?: "demo" | "editor";
+  mediaAssets?: SafeMediaAsset[];
+}
+
+function coverDetails(template: WeddingTemplate, data: InvitationData, mediaAssets: SafeMediaAsset[] = []) {
+  const cover = mediaAssets.find((asset) => asset.kind === "COVER");
+  return cover
+    ? { src: cover.url, alt: `Ảnh bìa lễ cưới của ${data.groom} và ${data.bride}`, uploaded: true }
+    : { src: template.thumbnail, alt: template.thumbnailAlt, uploaded: false };
 }
 
 function formatEventDate(date: string) {
@@ -46,7 +55,8 @@ function FloralSprig({ flip = false }: { flip?: boolean }) {
   );
 }
 
-function MinimalHero({ template, invitationData: data }: InvitationRendererProps) {
+function MinimalHero({ template, invitationData: data, mediaAssets }: InvitationRendererProps) {
+  const cover = coverDetails(template, data, mediaAssets);
   return (
     <header className={styles.minimalHero}>
       <div className={styles.minimalHeroCopy}>
@@ -63,9 +73,10 @@ function MinimalHero({ template, invitationData: data }: InvitationRendererProps
       </div>
       <div className={styles.minimalHeroImage}>
         <Image
-          src={template.thumbnail}
-          alt={template.thumbnailAlt}
+          src={cover.src}
+          alt={cover.alt}
           fill
+          unoptimized={cover.uploaded}
           loading="eager"
           sizes="(max-width: 768px) 100vw, 58vw"
           className={styles.coverImage}
@@ -75,16 +86,18 @@ function MinimalHero({ template, invitationData: data }: InvitationRendererProps
   );
 }
 
-function FloralHero({ template, invitationData: data }: InvitationRendererProps) {
+function FloralHero({ template, invitationData: data, mediaAssets }: InvitationRendererProps) {
+  const cover = coverDetails(template, data, mediaAssets);
   return (
     <header className={styles.floralHero}>
       <FloralSprig />
       <FloralSprig flip />
       <div className={styles.floralHeroImage}>
         <Image
-          src={template.thumbnail}
-          alt={template.thumbnailAlt}
+          src={cover.src}
+          alt={cover.alt}
           fill
+          unoptimized={cover.uploaded}
           loading="eager"
           sizes="(max-width: 768px) 86vw, 440px"
           className={styles.coverImage}
@@ -102,7 +115,8 @@ function FloralHero({ template, invitationData: data }: InvitationRendererProps)
   );
 }
 
-function TraditionalHero({ template, invitationData: data }: InvitationRendererProps) {
+function TraditionalHero({ template, invitationData: data, mediaAssets }: InvitationRendererProps) {
+  const cover = coverDetails(template, data, mediaAssets);
   return (
     <header className={styles.traditionalHero}>
       <div className={styles.traditionalFamilyLine}>
@@ -125,9 +139,10 @@ function TraditionalHero({ template, invitationData: data }: InvitationRendererP
         </div>
         <div className={styles.traditionalHeroImage}>
           <Image
-            src={template.thumbnail}
-            alt={template.thumbnailAlt}
+            src={cover.src}
+            alt={cover.alt}
             fill
+            unoptimized={cover.uploaded}
             loading="eager"
             sizes="(max-width: 768px) 100vw, 50vw"
             className={styles.coverImage}
@@ -215,7 +230,19 @@ function CountdownSection({ invitationData }: InvitationRendererProps) {
   );
 }
 
-function GallerySection({ invitationData }: InvitationRendererProps) {
+function GallerySection({ invitationData, mediaAssets = [] }: InvitationRendererProps) {
+  const uploadedImages = mediaAssets
+    .filter((asset) => asset.kind !== "AUDIO")
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
+  const gallery = uploadedImages.length > 0
+    ? uploadedImages.map((asset, index) => ({
+        id: asset.id,
+        src: asset.url,
+        alt: `Ảnh cưới ${index + 1}`,
+        caption: undefined,
+        uploaded: true,
+      }))
+    : invitationData.gallery.map((image, index) => ({ ...image, id: `${image.src}-${index}`, uploaded: false }));
   return (
     <section className={`${styles.section} ${styles.gallerySection}`}>
       <div className={styles.galleryHeading}>
@@ -223,12 +250,13 @@ function GallerySection({ invitationData }: InvitationRendererProps) {
         <p>Một vài khoảnh khắc trong hành trình đi đến ngày hôm nay.</p>
       </div>
       <div className={styles.galleryGrid}>
-        {invitationData.gallery.map((image, index) => (
-          <figure key={`${image.src}-${index}`}>
+        {gallery.map((image) => (
+          <figure key={image.id}>
             <Image
               src={image.src}
               alt={image.alt}
               fill
+              unoptimized={image.uploaded}
               sizes="(max-width: 768px) 100vw, 50vw"
               className={styles.coverImage}
             />
@@ -237,6 +265,20 @@ function GallerySection({ invitationData }: InvitationRendererProps) {
         ))}
       </div>
     </section>
+  );
+}
+
+function MusicPlayer({ mediaAssets = [] }: Pick<InvitationRendererProps, "mediaAssets">) {
+  const audio = mediaAssets.find((asset) => asset.kind === "AUDIO" && asset.enabled);
+  if (!audio) return null;
+  return (
+    <aside className={styles.musicPlayer} aria-label="Nhạc nền thiệp cưới">
+      <div>
+        <strong>Nhạc nền</strong>
+        <span>Chỉ phát khi bạn chủ động nhấn</span>
+      </div>
+      <audio controls preload="metadata" src={audio.url}>Trình duyệt của bạn không hỗ trợ phát nhạc.</audio>
+    </aside>
   );
 }
 
@@ -394,6 +436,7 @@ export function InvitationRenderer({
   template,
   invitationData,
   mode = "demo",
+  mediaAssets = [],
 }: InvitationRendererProps) {
   const sections = new Set<InvitationSection>(template.availableSections);
   const has = (section: InvitationSection) => sections.has(section);
@@ -403,7 +446,7 @@ export function InvitationRenderer({
     families: has("families") ? <FamiliesSection template={template} invitationData={invitationData} /> : null,
     events: has("events") ? <EventsSection template={template} invitationData={invitationData} /> : null,
     countdown: has("countdown") ? <CountdownSection template={template} invitationData={invitationData} /> : null,
-    gallery: has("gallery") ? <GallerySection template={template} invitationData={invitationData} /> : null,
+    gallery: has("gallery") ? <GallerySection template={template} invitationData={invitationData} mediaAssets={mediaAssets} /> : null,
     map: has("map") ? <MapSection template={template} invitationData={invitationData} /> : null,
     rsvp: has("rsvp") ? <RsvpSection template={template} invitationData={invitationData} /> : null,
     wishes: has("wishes") ? <WishesSection template={template} invitationData={invitationData} /> : null,
@@ -413,8 +456,9 @@ export function InvitationRenderer({
   if (template.slug === "hoa-hong-ngot-ngao") {
     return (
       <main id="noi-dung-chinh" className={`${styles.renderer} ${styles.floralTheme}`}>
-        <FloralHero template={template} invitationData={invitationData} />
+        <FloralHero template={template} invitationData={invitationData} mediaAssets={mediaAssets} />
         <DemoNotice mode={mode} />
+        <MusicPlayer mediaAssets={mediaAssets} />
         {sectionComponents.invitation}
         {sectionComponents.gallery}
         {sectionComponents.countdown}
@@ -433,8 +477,9 @@ export function InvitationRenderer({
   if (template.slug === "do-son-truyen-thong") {
     return (
       <main id="noi-dung-chinh" className={`${styles.renderer} ${styles.traditionalTheme}`}>
-        <TraditionalHero template={template} invitationData={invitationData} />
+        <TraditionalHero template={template} invitationData={invitationData} mediaAssets={mediaAssets} />
         <DemoNotice mode={mode} />
+        <MusicPlayer mediaAssets={mediaAssets} />
         {sectionComponents.families}
         {sectionComponents.invitation}
         {sectionComponents.events}
@@ -451,8 +496,9 @@ export function InvitationRenderer({
 
   return (
     <main id="noi-dung-chinh" className={`${styles.renderer} ${styles.minimalTheme}`}>
-      <MinimalHero template={template} invitationData={invitationData} />
+      <MinimalHero template={template} invitationData={invitationData} mediaAssets={mediaAssets} />
       <DemoNotice mode={mode} />
+      <MusicPlayer mediaAssets={mediaAssets} />
       {sectionComponents.invitation}
       {sectionComponents.countdown}
       {sectionComponents.gallery}

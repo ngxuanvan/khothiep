@@ -7,6 +7,8 @@ import {
 import { requireSessionUserId } from "@/lib/wedding-project-service";
 import { ProjectServiceError } from "@/lib/wedding-project-service";
 import { ZodError } from "zod";
+import { MediaStorageConfigurationError } from "@/lib/media-storage";
+import { MediaValidationError } from "@/lib/media-validation";
 
 export { ApiRequestError, assertSameOrigin, readBoundedJson };
 
@@ -22,6 +24,12 @@ export async function requireApiUserId() {
 export function apiErrorResponse(error: unknown) {
   if (error instanceof ApiRequestError) {
     return Response.json({ error: error.message }, { status: error.status });
+  }
+  if (error instanceof MediaValidationError) {
+    return Response.json({ error: error.message }, { status: 400 });
+  }
+  if (error instanceof MediaStorageConfigurationError) {
+    return Response.json({ error: error.message }, { status: 503 });
   }
   if (error instanceof ProjectServiceError) {
     const status = error.code === "UNAUTHORIZED"

@@ -37,6 +37,10 @@
 
 # local design review artifacts
 /.taste-skill/
+/.playwright-cli/
+
+# local user-uploaded media; never commit customer files
+/.data/
 
 # debug
 npm-debug.log*
