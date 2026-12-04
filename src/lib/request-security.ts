@@ -1,3 +1,4 @@
+import { productionOrigin } from "./deployment-policy.ts";
 const MAX_JSON_BYTES = 512 * 1024;
 
 export class ApiRequestError extends Error {
@@ -17,7 +18,8 @@ export function assertSameOrigin(request: Request) {
 
   try {
     const protocol = new URL(request.url).protocol;
-    const expectedOrigin = `${protocol}//${host}`;
+    const expectedOrigin = process.env.NODE_ENV === "production" ? productionOrigin() : `${protocol}//${host}`;
+    if (process.env.NODE_ENV === "production" && host !== new URL(expectedOrigin).host) throw new ApiRequestError(403, "Host không hợp lệ.");
     if (new URL(origin).origin !== expectedOrigin) {
       throw new ApiRequestError(403, "Yêu cầu khác nguồn đã bị từ chối.");
     }

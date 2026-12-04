@@ -28,7 +28,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     assertSameOrigin(request);
     const ownerId = await requireApiUserId();
-    assertRateLimit(`${ownerId}:interactions:update`, 60);
+    await assertRateLimit(`${ownerId}:interactions:update`, 60);
     const { id } = await context.params;
     if (!await owned(ownerId, id)) return Response.json({ error: "Không tìm thấy thiệp." }, { status: 404 });
     const input = ownerInteractionActionSchema.parse(await readBoundedJson(request));
