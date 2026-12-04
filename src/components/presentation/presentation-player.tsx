@@ -25,6 +25,11 @@ export function PresentationPlayer({ templateKey, content, aspectRatio, preview 
       if (!(focused?.closest("[data-led-controls]") && focused.matches(":focus-visible"))) setHidden(true);
     }, 3500);
   }, []);
+  useEffect(() => {
+    // Also hide on a freshly opened public link with no pointer interaction.
+    const timer = setTimeout(showControls, 0);
+    return () => { clearTimeout(timer); if (idle.current) clearTimeout(idle.current); };
+  }, [showControls]);
   const toggleFullscreen = useCallback(async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();

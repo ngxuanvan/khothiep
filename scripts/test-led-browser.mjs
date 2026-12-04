@@ -93,6 +93,7 @@ if (process.argv[2] === 'login') {
     must((await publicPlayer.innerText()).includes('Minh LED'), 'anonymous names');
     must(await guest.getByRole('banner').count() === 0 && await guest.getByRole('contentinfo').count() === 0, 'public chrome');
     must(await guest.locator('audio').count() === 0, 'unexpected audio');
+    await publicPlayer.locator('[data-led-controls][data-hidden="true"]').waitFor({ timeout: 7000 });
     await publicPlayer.locator('canvas[data-running="true"]').waitFor();
     await publicPlayer.focus(); await guest.keyboard.press('Space');
     await guest.waitForFunction(() => document.querySelector('canvas').dataset.running === 'false');

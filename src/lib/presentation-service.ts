@@ -47,9 +47,13 @@ export async function updatePresentation(ownerId: string, id: string, raw: Updat
 
   for (let retry = 0; retry < 5; retry += 1) {
     try {
-      const result = await prisma.presentationProject.updateMany({ where: { id, ownerId, revision: input.baseRevision }, data });
-      if (result.count !== 1) throw new ApiRequestError(409, "Thiết kế đã thay đổi ở nơi khác. Hãy tải lại trang.");
-      return ownedPresentation(ownerId, id);
+      // Keep the row lock until its exact acknowledged version has been read.
+      // Otherwise another tab could update between updateMany and the response read.
+      return await prisma.$transaction(async transaction => {
+        const result = await transaction.presentationProject.updateMany({ where: { id, ownerId, revision: input.baseRevision }, data });
+        if (result.count !== 1) throw new ApiRequestError(409, "Thiết kế đã thay đổi ở nơi khác. Hãy tải lại trang.");
+        return transaction.presentationProject.findFirstOrThrow({ where: { id, ownerId } });
+      });
     } catch (error) {
       if (input.action !== "publish" || !(typeof error === "object" && error !== null && "code" in error && error.code === "P2002")) throw error;
       data.publicSlug = `led-${randomBytes(12).toString("hex")}`;

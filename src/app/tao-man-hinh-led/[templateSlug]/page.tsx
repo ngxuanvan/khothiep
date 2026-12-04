@@ -18,5 +18,5 @@ export default async function LedEditorPage({ params, searchParams }: { params: 
     prisma.weddingProject.findMany({ where: { ownerId: session.user.id }, orderBy: { updatedAt: 'desc' }, select: { id: true, title: true } }),
   ]);
   if (id && (!project || project.templateKey !== templateSlug)) notFound();
-  return <><SiteHeader /><PresentationEditor key={project?.id ?? template.key} initialTemplate={template.key} initialProject={project ? safePresentation(project) : undefined} weddings={weddings} /><SiteFooter /></>;
+  return <><SiteHeader /><PresentationEditor key={project?.id ?? template.key} ownerId={session.user.id} initialTemplate={template.key} initialProject={project ? safePresentation(project) : undefined} weddings={weddings} /><SiteFooter /></>;
 }

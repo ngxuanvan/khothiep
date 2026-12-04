@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { displayWeddingDate, getLedTemplate, type LedTemplateKey, type PresentationDocument } from "@/lib/presentation-document";
 import { StarBackgroundEngine } from "@/lib/led-background-engine";
 import styles from "./presentation.module.css";
@@ -41,6 +41,24 @@ function AnimatedBackground({ templateKey, accent, speed, playing, reduced, rest
 }
 
 export function LedPresentationRenderer({ templateKey, content, playing = true, reduced = false, restart = 0, portrait = false, staticOnly = false }: { templateKey: LedTemplateKey; content: PresentationDocument; playing?: boolean; reduced?: boolean; restart?: number; portrait?: boolean; staticOnly?: boolean }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const composition = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const outer = frame.current, inner = composition.current;
+    if (!outer || !inner) return;
+    // Measure only when content, fonts or viewport changes, never on animation frames.
+    const fit = () => {
+      const scale = Math.min(1, outer.clientHeight / Math.max(1, inner.scrollHeight), outer.clientWidth / Math.max(1, inner.scrollWidth));
+      inner.style.transform = `scale(${scale})`;
+      inner.dataset.fitScale = scale.toFixed(3);
+    };
+    fit();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    observer?.observe(outer); observer?.observe(inner);
+    if (!observer) window.addEventListener("resize", fit);
+    document.fonts?.addEventListener("loadingdone", fit);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", fit); document.fonts?.removeEventListener("loadingdone", fit); };
+  }, [content, templateKey, portrait]);
   const template = getLedTemplate(templateKey)!;
   const palette = template.palettes.find(p => p.key === content.palette) ?? template.palettes[0];
   const nameScale = Math.min(1, 24 / Math.max(content.groom.length, content.bride.length, 1));
@@ -49,14 +67,14 @@ export function LedPresentationRenderer({ templateKey, content, playing = true, 
     <div className={`${styles.scene} ${styles[templateKey]} ${portrait ? styles.portrait : ""}`} data-template={templateKey} data-reduced-motion={reduced} style={{ "--accent": palette.accent, "--scene-bg": palette.background, "--name-scale": nameScale * content.fontSize / 100 } as CSSProperties}>
       <StaticFallback templateKey={templateKey} />
       {!staticOnly && <AnimatedBackground templateKey={templateKey} accent={palette.accent} speed={content.speed} playing={playing} reduced={reduced} restart={restart} />}
-      <div className={styles.composition}>
+      <div ref={frame} className={styles.safeFrame} data-led-safe-frame><div ref={composition} className={styles.composition} data-led-composition>
         <p className={styles.ceremony}>{content.ceremony || "Ngày chung đôi"}</p>
         {templateKey === "lua-hy-viet" && <div className={styles.doubleHappiness} aria-hidden="true">囍</div>}
         <div className={styles.names}><span>{content.groom || "Tên chú rể"}</span><i>&amp;</i><span>{content.bride || "Tên cô dâu"}</span></div>
         <div className={styles.date}><strong>{displayWeddingDate(content.weddingDate)}</strong>{content.lunarDate && <p>{content.lunarDate}</p>}</div>
         <div className={styles.families}>{family("Nhà trai", content.groomFamily)}{family("Nhà gái", content.brideFamily)}</div>
         {content.message && <p className={styles.message}>{content.message}</p>}
-      </div>
+      </div></div>
     </div>
   );
 }

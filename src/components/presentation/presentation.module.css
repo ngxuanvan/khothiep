@@ -10,7 +10,9 @@
 .poster i { position: absolute; width: 3px; height: 3px; background: var(--accent); opacity: .5; border-radius: 50%; left: 14%; top: 18%; box-shadow: 22cqw 5cqw 0 -1px var(--accent), 64cqw 3cqw 0 -1px var(--accent), 32cqw 30cqw 0 -1px var(--accent), 70cqw 38cqw 0 -1px var(--accent); }
 .poster i:nth-child(2) { left: 80%; top: 60%; opacity: .2; }
 .poster i:nth-child(3) { left: 55%; top: 85%; opacity: .3; }
-.composition { position: absolute; inset: 8% 8%; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 1; text-align: center; }
+.safeFrame { position: absolute; inset: 8%; display: flex; justify-content: center; align-items: center; z-index: 1; }
+.composition { position: relative; flex-shrink: 0; width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; transform-origin: center; }
+.composition > * { flex-shrink: 0; }
 .ceremony { font-size: 1.3cqw; font-weight: 600; letter-spacing: .15em; text-transform: uppercase; overflow-wrap: anywhere; }
 .names { display: flex; align-items: center; justify-content: center; gap: 2.3cqw; max-width: 100%; width: 100%; margin-block: 3cqw; font-size: calc(5.2cqw * var(--name-scale, 1)); line-height: 1.16; }
 .names span { min-width: 0; overflow-wrap: anywhere; }
@@ -26,7 +28,6 @@
 .dai-ngan-ha-diu .names i { font-style: italic; opacity: .65; }
 .dai-ngan-ha-diu .ceremony::before { content: ""; display: block; width: 1px; height: 3cqw; background: currentColor; opacity: .4; margin: 0 auto 2cqw; }
 .dai-ngan-ha-diu .message { font-style: italic; }
-.lua-hy-viet .composition { inset: 6% 8%; }
 .doubleHappiness { font-family: Georgia, serif; font-size: 4.5cqw; line-height: 1; margin-top: 1cqw; }
 .lua-hy-viet .names { font-family: Georgia, "Times New Roman", serif; font-size: calc(4.7cqw * var(--name-scale, 1)); font-weight: 500; letter-spacing: .02em; margin-block: 1.5cqw; }
 .lua-hy-viet .date { border-top: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); padding: .8cqw 3cqw; }
@@ -41,17 +42,18 @@
 @keyframes silkFold { from { transform: translate3d(-4%, -2%, 0) rotate(-25deg) scaleX(.8); opacity: .4; } to { transform: translate3d(6%, 3%, 0) rotate(-12deg) scaleX(1.15); opacity: .8; } }
 .lua-hy-viet.poster { background: repeating-linear-gradient(120deg, #f9ddb108 0, transparent 12%, #f9ddb114 24%, transparent 36%); }
 .lua-hy-viet.poster i { display: none; }
-.dem-sao-tinh-lang .composition { align-items: flex-start; text-align: left; inset: 12% 10%; }
+.dem-sao-tinh-lang .safeFrame { inset: 12% 10%; }
+.dem-sao-tinh-lang .composition { align-items: flex-start; text-align: left; }
 .dem-sao-tinh-lang .ceremony { font-size: 1cqw; border-bottom: 1px solid currentColor; padding-bottom: 1.3cqw; width: 100%; opacity: .8; }
 .dem-sao-tinh-lang .names { flex-direction: column; align-items: flex-start; gap: .3cqw; font-size: calc(6cqw * var(--name-scale, 1)); font-weight: 500; letter-spacing: -.04em; margin: 3cqw 0 2cqw; }
 .dem-sao-tinh-lang .names i { position: absolute; right: 0; opacity: .17; font-size: 16cqw; font-family: var(--font-display), Georgia, serif; }
-.dem-sao-tinh-lang .date { position: absolute; right: 0; bottom: 0; font-size: 1.5cqw; text-align: right; }
+.dem-sao-tinh-lang .date { order: 1; align-self: flex-end; margin-top: 2cqw; font-size: 1.5cqw; text-align: right; }
 .dem-sao-tinh-lang .families { margin: 0; gap: 3cqw; }
 .dem-sao-tinh-lang .message { margin-top: 2cqw; max-width: 58%; font-size: 1.1cqw; }
-.portrait .composition { inset: 10% 9%; }
+.portrait .safeFrame { inset: 10% 9%; }
 .portrait .ceremony { font-size: 2.7cqw; }
 .portrait .names, .portrait.lua-hy-viet .names { flex-direction: column; gap: 2cqw; font-size: calc(9.2cqw * var(--name-scale, 1)); margin-block: 6cqw; }
-.portrait .date, .portrait.dem-sao-tinh-lang .date { position: static; font-size: 4cqw; text-align: inherit; }
+.portrait .date, .portrait.dem-sao-tinh-lang .date { order: 0; align-self: auto; margin-top: 0; font-size: 4cqw; text-align: inherit; }
 .portrait .date p { font-size: 2.5cqw; }
 .portrait .families, .portrait.lua-hy-viet .families { width: 100%; margin-top: 6cqw; gap: 6cqw; }
 .portrait .family { flex: 1; font-size: 2.7cqw; }

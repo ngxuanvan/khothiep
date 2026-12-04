@@ -43,7 +43,13 @@ Model chứa owner/sourceWeddingProjectId tùy chọn, title, templateKey/versio
 
 Nhập từ thiệp chỉ sao chép tên, nghi lễ, ngày, chuỗi âm lịch, bố mẹ hai họ và lời nhắn. Không copy RSVP, lời chúc hoặc ngân hàng. Không tự tính âm lịch; người dùng có thể nhập/sửa dòng âm lịch. Khi cập nhật lại, giữ palette/cỡ chữ/tốc độ LED. API xác minh quyền sở hữu thiệp nguồn trước khi đọc.
 
-Lưu bản nháp bằng nút rõ ràng, không autosave. Khóa input trong khi save/import, không làm mất chữ nhập do response chậm. Có beforeunload và xác nhận trước điều hướng nội bộ khi còn sửa chưa lưu. Khi conflict, giữ nội dung đang nhập và yêu cầu tải lại sau khi tự sao lưu.
+Lần tạo đầu dùng nút Lưu vào tài khoản. Sau đó autosave debounce 2 giây, giữ nút Lưu thủ công. Chỉ có một mutation đang chờ; vẫn nhập được trong autosave và chỉ đánh dấu sạch nếu không có keystroke mới kể từ request. API ghi và đọc lại phiên bản đã ghi trong cùng transaction để giữ đúng acknowledgement. Conflict/lỗi mạng dừng tự lưu, không retry hoặc rebase âm thầm.
+
+Bản dự phòng versioned nằm trong sessionStorage riêng theo tài khoản/thiết kế/tab, không chứa token, dùng để khôi phục sau reload. Nội dung đang nhập chưa hợp lệ (ví dụ tên thiết kế trống) vẫn được giữ để sửa; write schema phía server luôn nghiêm ngặt. Bản hỏng không bị xóa tự động. Có tải JSON dự phòng, retry thủ công và lưu thành thiết kế mới khi conflict. sessionStorage không khả dụng được báo rõ và không ngăn lưu lên server. Bản dự phòng có thể chứa thông tin gia đình, nên không đóng tab khi lưu lỗi; đây không phải bản sao lưu bền vững khi mất thiết bị/đóng tab.
+
+Khóa input khi import hoặc lưu thủ công để tránh response ghi đè. Có beforeunload/xác nhận điều hướng nội bộ khi còn sửa chưa lưu; request bị hủy khi unmount và response muộn không sửa URL trang khác. Thời hạn là thao tác xuất bản rõ ràng, không thuộc nội dung autosave.
+
+Nội dung nằm trong safe frame tối thiểu 8%; chỉ đo và fit khi nội dung/font/viewport thay đổi. Các tên tiếng Việt dài/năm tỷ lệ được thử ở nội dung thường và giới hạn tối đa; không cắt bỏ dữ liệu, nhưng chữ sẽ nhỏ đi khi nội dung quá dài. Giữ ba phong cách, bảng màu và chuyển động đã duyệt. Controls tự ẩn cả khi link vừa mở mà chưa có tương tác chuột.
 
 ## Routes
 
@@ -80,7 +86,7 @@ Chromium development build, fullscreen 1920×1080, warm-up 2 giây + mẫu liên
 
 *CPU tính từ delta CPU time của các process trong browser kiểm thử, 100% tương đương một logical CPU core; không phải phần trăm CPU toàn máy. Canvas draw trung bình lần lượt 0.15ms và 0.06ms/frame. CDP listener delta theo mẫu là +2/+2/0 (gồm runtime dev/browser), không suy ra leak từ số này. Kiểm tra RAF cleanup riêng đạt; các mẫu heap ngắn và GC không đủ chứng nhận chạy nhiều giờ.
 
-Chưa đo/certify 4K, màn LED/TV vật lý, Safari/iOS, multi-screen sync hoặc soak nhiều giờ. Cần rehearsal trên thiết bị nhà hàng. Trang đã tải xong có thể tiếp tục animation cục bộ khi mất mạng; chưa có cache offline/đóng gói offline đảm bảo reload không cần mạng.
+Chưa đo/certify 4K, màn LED/TV vật lý, Safari/iOS, multi-screen sync hoặc soak nhiều giờ. Cần rehearsal trên thiết bị nhà hàng. Trang đã tải xong có thể tiếp tục animation cục bộ khi mất mạng; chưa có cache offline/đóng gói offline đảm bảo reload không cần mạng. Kết quả review và soak 30 phút của bản production local được ghi riêng trong `sprint-7-quality-review.md`.
 
 ## Chạy lại
 
@@ -89,19 +95,27 @@ Chỉ dùng loopback `khothiep_dev`, Next.js `127.0.0.1:3000` và Mailpit local.
 ```sh
 # Terminal riêng: npm run dev -- --hostname 127.0.0.1 --port 3000
 # Terminal riêng: npm run mailpit
-set -a
-source .env.local
-set +a
-node --experimental-strip-types scripts/test-led-local.mjs --prepare
-node --experimental-strip-types scripts/test-led-local.mjs --api
+node --env-file=.env.local --experimental-strip-types scripts/test-led-local.mjs --prepare
+node --env-file=.env.local --experimental-strip-types scripts/test-led-local.mjs --api
 node_modules/.bin/playwright-cli -s=led open http://127.0.0.1:3000/man-hinh-led
-node scripts/test-led-browser.mjs login
-node scripts/test-led-browser.mjs flow
-node scripts/test-led-browser.mjs guard
-node scripts/test-led-browser.mjs lifecycle
-node scripts/test-led-browser.mjs performance
+node --env-file=.env.local scripts/test-led-browser.mjs login
+node --env-file=.env.local scripts/test-led-browser.mjs flow
+node --env-file=.env.local scripts/test-led-browser.mjs guard
+node --env-file=.env.local scripts/test-led-browser.mjs lifecycle
+node --env-file=.env.local scripts/test-led-browser.mjs performance
+node --env-file=.env.local scripts/test-led-autosave.mjs
+node scripts/test-led-layout.mjs
+node scripts/test-led-navigation.mjs
 node_modules/.bin/playwright-cli -s=led close
-node --experimental-strip-types scripts/test-led-local.mjs --cleanup
+# Chuẩn bị fixture cho soak trước khi dừng development server:
+node --env-file=.env.local --experimental-strip-types scripts/test-led-local.mjs --prepare-soak
+# Dừng riêng development server. Build và mở server loopback trong terminal khác:
+npm run build
+# Terminal riêng: npm run start -- --hostname 127.0.0.1 --port 3000
+node scripts/test-led-soak.mjs
+# Có thể chạy riêng các thao tác vận hành (không thay thế bài 30 phút):
+node scripts/test-led-player-operations.mjs --run-local
+node --env-file=.env.local --experimental-strip-types scripts/test-led-local.mjs --cleanup
 npm test
 npm run lint
 npx tsc --noEmit
@@ -109,4 +123,6 @@ npm run build
 git diff --check
 ```
 
-Không chạy song song các browser suite. Nếu cố ý chạy lại nhiều lần, rate limit owner vẫn áp dụng. Artifacts/session fixture trong `.playwright-cli/` được Git ignore. API/browser suite local không nằm trong CI vốn không có PostgreSQL/Mailpit.
+Không chạy song song các suite chỉnh sửa cùng browser session. Soak mở ba browser riêng, mỗi mẫu 1080p chạy ít nhất 30 phút thật; script từ chối thời lượng ngắn hơn. Không sửa source/rebuild/restart server trong soak. Script xác nhận không reload, frame engine tiếp tục tăng, tab không ẩn; sau đó kiểm tra resize/fullscreen/reduced motion/visibility và offline 5 giây. Lượt bị HMR gián đoạn không được coi là đạt. Không dùng production runtime để gửi OTP qua Mailpit; OTP được thử ở development trước, soak chỉ đọc fixture public.
+
+Nếu cố ý chạy lại nhiều lần, rate limit owner vẫn áp dụng. Artifacts/session fixture trong `.playwright-cli/` được Git ignore. API/browser suite local không nằm trong CI vốn không có PostgreSQL/Mailpit.

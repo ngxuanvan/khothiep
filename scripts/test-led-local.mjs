@@ -73,6 +73,12 @@ async function api(f) {
   const unchanged = row.revision;
   const conflict = await req(`/api/presentations/${row.id}`, 'PATCH', { action: 'save', baseRevision: 1, ...body }, f.token); assert.equal(conflict.status, 409); assert.ok((await conflict.json()).error);
   assert.equal((await p.presentationProject.findUnique({ where: { id: row.id } })).revision, unchanged);
+  const attempts = await Promise.all(['tab A', 'tab B'].map(title => req(`/api/presentations/${row.id}`, 'PATCH', { action: 'save', baseRevision: row.revision, ...body, title }, f.token)));
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
+  const winner = (await attempts.find(r => r.status === 200).json()).presentation;
+  const afterRace = await p.presentationProject.findUniqueOrThrow({ where: { id: row.id } });
+  assert.equal(afterRace.revision, unchanged + 1); assert.equal(winner.revision, afterRace.revision); assert.equal(winner.title, afterRace.title);
+  row = winner;
   for (const ratio of aspectRatios) { await patch({ action: 'save', ...body, aspectRatio: ratio }); assert.equal(row.aspectRatio, ratio); }
   await patch({ action: 'save', ...body, content: { ...body.content, groom: '' } });
   await patch({ action: 'publish' }, 400); assert.equal((await p.presentationProject.findUnique({ where: { id: row.id } })).status, 'DRAFT');
@@ -107,4 +113,19 @@ async function cleanup(f) {
   assert.deepEqual(await baseline(), f.before);
   await unlink(file); pass('dọn đúng fixture; giữ nguyên mọi ID dữ liệu có trước, gồm RSVP/lời chúc');
 }
-try { if (process.argv[2] === '--prepare') await prepare(); else { const f = JSON.parse(await readFile(file, 'utf8')); if (process.argv[2] === '--api') await api(f); else if (process.argv[2] === '--cleanup') await cleanup(f); else throw new Error('Dùng --prepare/--api/--cleanup'); } } finally { await p.$disconnect(); }
+async function prepareSoak(f) {
+  const owner = await p.user.findUniqueOrThrow({ where: { id: f.ownerId } });
+  assert.equal(owner.email, f.email); assert.match(owner.email, /^led-test-.*@example\.test$/);
+  const rows = [];
+  for (const template of ledTemplates) {
+    const response = await req('/api/presentations', 'POST', { title: `LED soak test ${template.key}`, templateKey: template.key, aspectRatio: '16:9', content: demoPresentation(template.key) }, f.token);
+    assert.equal(response.status, 201);
+    const row = (await response.json()).presentation;
+    const published = await req(`/api/presentations/${row.id}`, 'PATCH', { action: 'publish', baseRevision: row.revision }, f.token);
+    assert.equal(published.status, 200);
+    rows.push({ template: template.key, path: '/trinh-chieu/led/' + (await published.json()).presentation.publicSlug });
+  }
+  await writeFile('.playwright-cli/led-soak-config.json', JSON.stringify(rows));
+  pass('chuẩn bị ba LED public riêng cho soak test, không sửa project có trước');
+}
+try { if (process.argv[2] === '--prepare') await prepare(); else { const f = JSON.parse(await readFile(file, 'utf8')); if (process.argv[2] === '--api') await api(f); else if (process.argv[2] === '--prepare-soak') await prepareSoak(f); else if (process.argv[2] === '--cleanup') await cleanup(f); else throw new Error('Dùng --prepare/--api/--prepare-soak/--cleanup'); } } finally { await p.$disconnect(); }
