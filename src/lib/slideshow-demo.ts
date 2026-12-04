@@ -1,0 +1,3 @@
+import { createSlide, defaultSlideshow, getSlideshowTemplate, type SlideshowTemplateKey } from "./slideshow-document.ts";
+export function demoSlideshow(key: SlideshowTemplateKey) { const template = getSlideshowTemplate(key)!; return { ...defaultSlideshow(), groom: "Minh An", bride: "Thảo Linh", coverAssetId: "demo-1", slides: [1, 2, 3].map((n, i) => ({ ...createSlide(`demo-${n}`, i, template.transition), caption: ["Ngày mình gặp nhau", "Cùng viết tiếp những ngày đẹp", "Hạnh phúc là có nhau"][i] })) }; }
+export const slideshowDemoAssets = [1, 2, 3].map(n => ({ id: `demo-${n}`, kind: "GALLERY", contentType: "image/svg+xml", url: `/slideshow-demo/frame-${n}.svg`, width: 1600, height: 1000 }));

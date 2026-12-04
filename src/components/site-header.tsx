@@ -10,6 +10,7 @@ const navigation = [
   { label: "Trang chủ", href: "/" },
   { label: "Mẫu thiệp", href: "/mau-thiep" },
   { label: "Màn hình LED", href: "/man-hinh-led" },
+  { label: "Slide ảnh", href: "/slide-anh-cuoi" },
   { label: "Cách tạo", href: "/#cach-tao" },
   { label: "Tính năng", href: "/#tinh-nang" },
   { label: "Bảng giá", href: "/bang-gia" },
