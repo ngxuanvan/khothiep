@@ -69,6 +69,8 @@ model User {
   weddingProjects    WeddingProject[]
   mediaAssets        MediaAsset[]
   presentations      PresentationProject[]
+  slideshows         SlideshowProject[]
+  slideshowAssets    SlideshowAsset[]
 }
 
 model Account {
@@ -258,4 +260,44 @@ model PresentationProject {
 
   @@index([ownerId, updatedAt])
   @@index([sourceWeddingProjectId])
+}
+
+model SlideshowProject {
+  id             String             @id @default(cuid())
+  ownerId        String
+  title          String             @db.VarChar(160)
+  templateKey    String             @db.VarChar(64)
+  aspectRatio    String             @db.VarChar(8)
+  status         PresentationStatus @default(DRAFT)
+  content        Json               @db.JsonB
+  contentVersion Int                @default(1)
+  revision       Int                @default(1)
+  publicSlug     String?            @unique @db.VarChar(64)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  publishedAt    DateTime?
+  expiresAt      DateTime?
+  owner          User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  assets         SlideshowAsset[]
+
+  @@index([ownerId, updatedAt])
+}
+
+model SlideshowAsset {
+  id               String           @id @default(cuid())
+  ownerId          String
+  slideshowId      String
+  kind             MediaAssetKind
+  storageKey       String           @unique @db.VarChar(500)
+  originalFilename String           @db.VarChar(255)
+  contentType      String           @db.VarChar(100)
+  bytes            Int
+  width            Int?
+  height           Int?
+  createdAt        DateTime         @default(now())
+  owner            User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  slideshow        SlideshowProject @relation(fields: [slideshowId], references: [id], onDelete: Cascade)
+
+  @@index([slideshowId, kind])
+  @@index([ownerId, createdAt])
 }

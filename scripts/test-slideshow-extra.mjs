@@ -1,0 +1,23 @@
+import assert from'node:assert/strict';import{execFileSync}from'node:child_process';import{readFile}from'node:fs/promises';import{PrismaClient}from'@prisma/client';
+import {assertLocalSlideshowTest} from './slideshow-test-guard.mjs';
+assertLocalSlideshowTest();
+const f=JSON.parse(await readFile('.playwright-cli/slide-fixture.json','utf8'));assert.match(f.email,/^slide-test-.*@example\.test$/);
+const cli=code=>JSON.parse(execFileSync('node_modules/.bin/playwright-cli',['--raw','-s=slide','run-code',code],{encoding:'utf8',timeout:60000}));
+const before=cli(`async page=>{await page.goto('http://127.0.0.1:3000/tao-slide-anh-cuoi/vuon-hong-chung-doi?project='+${JSON.stringify(f.id)});return(await(await page.request.get('http://127.0.0.1:3000/api/slideshows/'+${JSON.stringify(f.id)})).json()).slideshow;}`);
+assert.ok(before.content.audio.mediaAssetId);
+execFileSync('node_modules/.bin/playwright-cli',['-s=slide','click',"getByRole('button',{name:'Xóa nhạc',exact:true})"],{stdio:'pipe'});execFileSync('node_modules/.bin/playwright-cli',['-s=slide','dialog-accept'],{stdio:'pipe'});
+const result=cli(`async page=>{
+ const id=${JSON.stringify(f.id)},base='http://127.0.0.1:3000';const must=(v,s)=>{if(!v)throw Error(s);};
+ await page.waitForFunction(()=>document.querySelector('audio').paused&&!document.querySelector('audio').getAttribute('src'));
+ let row=(await(await page.request.get(base+'/api/slideshows/'+id)).json()).slideshow;must(row.content.audio.mediaAssetId===null&&row.assets.every(a=>a.kind!=='AUDIO'),'Audio deletion DB content');
+ const count=row.assets.length,revision=row.revision;
+ await page.getByLabel('Thêm nhiều ảnh',{exact:true}).setInputFiles('.playwright-cli/slide-files/photo-5.jpg');await page.getByRole('alert').filter({hasText:'Tạm ẩn slide trước khi tải'}).waitFor();row=(await(await page.request.get(base+'/api/slideshows/'+id)).json()).slideshow;must(row.assets.length===count&&row.revision===revision,'Published upload changed DB');
+ const second=await page.context().newPage();await second.goto(page.url());await second.getByLabel('Tên thiết kế',{exact:true}).waitFor();await page.bringToFront();await page.getByLabel('Tên thiết kế',{exact:true}).fill('Tab A đã lưu');await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).first().click();await page.getByRole('status').filter({hasText:'Đã lưu slide ảnh vào tài khoản.'}).waitFor();
+ await second.bringToFront();await second.getByLabel('Tên thiết kế',{exact:true}).fill('Tab B phải được giữ');await second.getByRole('button',{name:'Lưu thay đổi',exact:true}).first().click();await second.getByRole('alert').filter({hasText:'Thiết kế đã đổi ở tab khác'}).waitFor();must(await second.getByLabel('Tên thiết kế',{exact:true}).inputValue()==='Tab B phải được giữ','Conflict discarded text');must(await second.getByRole('button',{name:'Tải bản dự phòng',exact:true}).isEnabled(),'Conflict export unavailable');await second.close();await page.bringToFront();row=(await(await page.request.get(base+'/api/slideshows/'+id)).json()).slideshow;must(row.title==='Tab A đã lưu'&&row.revision===revision+1,'Conflict overwrote server');
+ await page.setViewportSize({width:1440,height:1000});must(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Desktop header overflow');
+ await page.goto(base+'/man-hinh-led/mau/dai-ngan-ha-diu');await page.locator('canvas[data-running=true]').waitFor();must((await page.getByLabel('Trình chiếu màn hình LED',{exact:true}).innerText()).includes('Minh An'),'LED renderer regression');
+ const guest=await page.context().browser().newContext();const g=await guest.newPage();await g.route('**/api/public/slideshows/*/media/*',r=>r.abort('internetdisconnected'));await g.goto(base+${JSON.stringify(f.publicPath)});await g.getByRole('status').filter({hasText:'Chưa tải được ảnh.'}).waitFor();must((await g.locator('body').innerText()).includes('Nguyễn Hoàng Minh'),'Static fallback lost identity');await g.unroute('**/api/public/slideshows/*/media/*');await g.getByRole('button',{name:'Thử tải lại',exact:true}).click();await g.locator('img[src^="blob:"]').first().waitFor();await guest.close();
+ return{title:row.title,revision:row.revision,result:'PASS'};
+}`);
+const p=new PrismaClient({log:[]});try{const row=await p.slideshowProject.findUniqueOrThrow({where:{id:f.id}});assert.equal(row.title,result.title);assert.equal(row.revision,result.revision);assert.equal(await p.slideshowAsset.findUnique({where:{id:before.content.audio.mediaAssetId}}),null);}finally{await p.$disconnect();}
+console.log('PASS: audio delete, published-upload privacy gate, two-tab conflict with preserved text, desktop header, LED regression and failed-image fallback/retry.');
