@@ -30,6 +30,13 @@ enum WishStatus {
   HIDDEN
 }
 
+enum PresentationStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+  EXPIRED
+}
+
 enum EmailOtpPurpose {
   SIGN_IN
   LINK_EMAIL
@@ -61,6 +68,7 @@ model User {
   emailOtpChallenges EmailOtpChallenge[]
   weddingProjects    WeddingProject[]
   mediaAssets        MediaAsset[]
+  presentations      PresentationProject[]
 }
 
 model Account {
@@ -155,6 +163,7 @@ model WeddingProject {
   mediaAssets     MediaAsset[]
   rsvpResponses   RsvpResponse[]
   weddingWishes   WeddingWish[]
+  presentations   PresentationProject[]
 
   @@unique([ownerId, clientDraftId])
   @@index([ownerId, updatedAt])
@@ -225,4 +234,28 @@ model PublicRateLimit {
 
   @@unique([action, keyHash, windowStart])
   @@index([expiresAt])
+}
+
+model PresentationProject {
+  id                     String             @id @default(cuid())
+  ownerId                String
+  sourceWeddingProjectId String?
+  title                  String             @db.VarChar(160)
+  templateKey            String             @db.VarChar(64)
+  templateVersion        Int                @default(1)
+  aspectRatio            String             @db.VarChar(8)
+  status                 PresentationStatus @default(DRAFT)
+  content                Json               @db.JsonB
+  contentVersion         Int                @default(1)
+  revision               Int                @default(1)
+  publicSlug             String?            @unique @db.VarChar(64)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  publishedAt            DateTime?
+  expiresAt              DateTime?
+  owner                  User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sourceWeddingProject   WeddingProject?     @relation(fields: [sourceWeddingProjectId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, updatedAt])
+  @@index([sourceWeddingProjectId])
 }

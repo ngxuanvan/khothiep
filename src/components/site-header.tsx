@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 const navigation = [
   { label: "Trang chủ", href: "/" },
   { label: "Mẫu thiệp", href: "/mau-thiep" },
+  { label: "Màn hình LED", href: "/man-hinh-led" },
   { label: "Cách tạo", href: "/#cach-tao" },
   { label: "Tính năng", href: "/#tinh-nang" },
   { label: "Bảng giá", href: "/bang-gia" },
@@ -165,6 +166,8 @@ export function SiteHeader() {
     pathname.startsWith("/tao-thiep") ||
     pathname.startsWith("/ban-nhap")
       ? "/mau-thiep"
+      : pathname.startsWith("/man-hinh-led") || pathname.startsWith("/tao-man-hinh-led") || pathname.startsWith("/dashboard/man-hinh-led")
+      ? "/man-hinh-led"
       : pathname === "/bang-gia"
       ? "/bang-gia"
       : activeHash && pathname === "/"
@@ -220,7 +223,7 @@ export function SiteHeader() {
                   onClick={() => {
                     setActiveHash(item.href.startsWith("/#") ? item.href : "");
                   }}
-                  className={`relative rounded-full px-4 py-2 text-[14.5px] whitespace-nowrap transition-colors duration-200 xl:px-5 xl:text-[15px] ${
+                  className={`relative rounded-full px-3 py-2 text-[14px] whitespace-nowrap transition-colors duration-200 xl:px-3 xl:text-[14px] ${
                     isHighlighted
                       ? "font-semibold text-brand"
                       : "font-medium text-[#1c171a]/75 hover:text-[#1c171a]"
