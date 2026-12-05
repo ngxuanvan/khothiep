@@ -12,6 +12,14 @@ const migration = runtime.replace("khothiep_app:", "khothiep_migrate:");
 const proxySecret = "test-only-hop-token-" + "a".repeat(32);
 const env = { NODE_ENV: "production", DEPLOYMENT_MODE: "self-hosted", DATABASE_URL: runtime, DIRECT_DATABASE_URL: migration, TRUSTED_PROXY: "nginx", NGINX_PROXY_SECRET: proxySecret };
 const identity = { database: "khothiep_prod", role: "khothiep_migrate", sessionRole: "khothiep_migrate", databaseOwner: "khothiep_migrate", superuser: false, createDatabase: false, createRole: false, replication: false, bypassRls: false, recovery: false, readOnly: false, tls: true, serverAddress: "127.0.0.1", serverPort: 5432 };
+const isolatedRuntime = runtime.replace(":5432/", ":5433/");
+const isolatedMigration = migration.replace(":5432/", ":5433/");
+const isolatedEnv = {
+  ...env,
+  SELF_HOSTED_DB_PROFILE: "khothiep-16-5433",
+  DATABASE_URL: isolatedRuntime,
+  DIRECT_DATABASE_URL: isolatedMigration,
+};
 
 test("self-hosted PostgreSQL requires explicit mode, canonical DB/role, TLS and bounded pool", () => {
   assert.equal(validateProductionDatabaseUrl(runtime, "runtime", env).hostname, "127.0.0.1");
@@ -43,6 +51,100 @@ test("managed PostgreSQL keeps TLS protection and rejects loopback aliases", () 
     assert.throws(() => validateProductionDatabaseUrl(runtime.replace("127.0.0.1", host), "runtime", {}));
   }
   assert.throws(() => validateProductionDatabaseUrl(remote.replace("sslmode=require", "sslmode=prefer"), "runtime", {}));
+});
+
+test("port 5433 requires the isolated profile and an exact TCP loopback endpoint", () => {
+  const endpoints = [[isolatedRuntime, "runtime"], [isolatedMigration, "migration"]];
+  for (const [url, purpose] of endpoints) {
+    assert.equal(validateProductionDatabaseUrl(url, purpose, isolatedEnv).port, "5433");
+    for (const wrong of [
+      url.replace(":5433/", ":5432/"), url.replace(":5433/", "/"), url.replace(":5433/", ":5434/"),
+      url.replace("127.0.0.1", "localhost"), url.replace("127.0.0.1", "127.0.0.2"),
+      url.replace("127.0.0.1", "[::1]"), url.replace("127.0.0.1", "db.example.net"),
+    ]) {
+      assert.throws(() => validateProductionDatabaseUrl(wrong, purpose, isolatedEnv));
+    }
+    for (const settings of [
+      env, { ...isolatedEnv, SELF_HOSTED_DB_PROFILE: "" }, { ...isolatedEnv, SELF_HOSTED_DB_PROFILE: "custom-5433" },
+      { ...isolatedEnv, DEPLOYMENT_MODE: "managed" }, { ...isolatedEnv, DEPLOYMENT_MODE: undefined },
+    ]) {
+      assert.throws(() => validateProductionDatabaseUrl(url, purpose, settings));
+    }
+  }
+  assert.throws(() => validateProductionDatabaseUrl(runtime, "runtime", { ...env, SELF_HOSTED_DB_PROFILE: "typo" }));
+  // Preserve the default port for existing self-hosted deployments.
+  assert.doesNotThrow(() => validateProductionDatabaseUrl(runtime.replace(":5432/", "/"), "runtime", env));
+});
+
+test("isolated runtime and migration keep database, role, TLS and query override guards", () => {
+  for (const [url, purpose, role] of [
+    [isolatedRuntime, "runtime", "khothiep_app"],
+    [isolatedMigration, "migration", "khothiep_migrate"],
+  ]) {
+    for (const wrong of [
+      url.replace("/khothiep_prod?", "/tradon?"), url.replace("/khothiep_prod?", "/khothiep_dev?"),
+      url.replace(role + ":", "tradon_app:"), url + "&host=%2Fvar%2Frun%2Fpostgresql",
+      url + "&user=tradon_app", url + "&database=tradon", url + "&port=5432",
+      url.replace("sslmode=require", "sslmode=prefer"), url.replace("sslmode=require", "sslmode=disable"),
+      url.replace("sslaccept=strict", "sslaccept=accept_invalid_certs"), url.replace("&sslaccept=strict", ""),
+      url + "&pgbouncer=true", url.replace("&connection_limit=5", ""),
+    ]) {
+      assert.throws(() => validateProductionDatabaseUrl(wrong, purpose, isolatedEnv));
+    }
+  }
+  assert.throws(() => validateProductionDatabaseUrl(isolatedRuntime, "migration", isolatedEnv));
+  assert.throws(() => validateProductionDatabaseUrl(isolatedMigration, "runtime", isolatedEnv));
+});
+
+test("isolated migration requires approval and actual cluster identity before apply", async () => {
+  const validIdentity = { ...identity, serverPort: 5433 };
+  const approved = { ...isolatedEnv, PRODUCTION_MIGRATION_APPROVED: "true" };
+  let reads = 0;
+  const denied = await runProductionMigration({
+    mode: "--apply",
+    env: { ...approved, PRODUCTION_MIGRATION_APPROVED: "false" },
+    readIdentity: async () => { reads++; return validIdentity; },
+    apply: () => assert.fail("Migration must require approval"),
+  });
+  assert.equal(denied.error, "APPROVAL_REQUIRED");
+  assert.equal(reads, 0);
+
+  for (const patch of [
+    { serverPort: 5432 }, { serverPort: null }, { serverAddress: null }, { database: "tradon" },
+    { role: "tradon_app" }, { sessionRole: "tradon_app" }, { databaseOwner: "postgres" },
+    { superuser: true }, { createRole: true }, { createDatabase: true }, { replication: true },
+    { bypassRls: true }, { tls: false }, { recovery: true }, { readOnly: true },
+  ]) {
+    let applied = false;
+    const result = await runProductionMigration({
+      mode: "--apply", env: approved,
+      readIdentity: async () => ({ ...validIdentity, ...patch }),
+      apply: () => { applied = true; return true; },
+    });
+    assert.equal(result.error, "DATABASE_IDENTITY");
+    assert.equal(result.applied, false);
+    assert.equal(applied, false);
+  }
+
+  const result = await runProductionMigration({
+    mode: "--apply", env: approved, readIdentity: async () => validIdentity,
+    apply: url => url === isolatedMigration,
+  });
+  assert.equal(result.identityVerified, true);
+  assert.equal(result.applied, true);
+});
+
+test("isolated migration CLI check reports URL policy only", () => {
+  const result = spawnSync(process.execPath, ["scripts/production-migrate.mjs", "--check"], {
+    env: { ...process.env, ...isolatedEnv, DIRECT_URL: "", PRODUCTION_MIGRATION_APPROVED: "true" },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    directConnectionConfigured: true, checkMode: "offline-policy", databaseConnectivityVerified: false,
+    identityVerified: false, applied: false, rawOutputSuppressed: true,
+  });
+  assert.ok(!`${result.stdout}${result.stderr}`.includes("synthetic-test-password"));
 });
 
 test("runtime client refuses unsafe connections before constructing Prisma, even for $connect and raw SQL", () => {
@@ -141,6 +243,9 @@ test("equivalent IPv6 and mapped IPv4 cannot bypass a rate bucket by changing no
 test("readiness accepts self-hosted infrastructure but retains R2, Resend and auth gates", () => {
   const good = { ...env, AUTH_URL: "https://app.example.net", AUTH_SECRET: "a".repeat(48), AUTH_OTP_SECRET: "b".repeat(48), AUTH_GOOGLE_ID: "synthetic-id", AUTH_GOOGLE_SECRET: "synthetic-secret", MEDIA_STORAGE: "r2", R2_ACCOUNT_ID: "0".repeat(32), R2_BUCKET: "synthetic-bucket", R2_ACCESS_KEY_ID: "synthetic-id", R2_SECRET_ACCESS_KEY: "synthetic-key", EMAIL_PROVIDER: "resend", RESEND_API_KEY: "synthetic-key", EMAIL_FROM: "app@example.net", RESEND_DOMAIN_ID: "synthetic-id", RESEND_DOMAIN_VERIFIED: "true" };
   assert.deepEqual(productionConfigurationIssues(good), []);
+  const isolated = { ...good, ...isolatedEnv };
+  assert.deepEqual(productionConfigurationIssues(isolated), []);
+  assert.ok(productionConfigurationIssues({ ...isolated, DATABASE_URL: runtime }).includes("DATABASE_URL_TLS"));
   assert.ok(productionConfigurationIssues({ ...good, NGINX_PROXY_SECRET: good.AUTH_SECRET }).includes("TRUSTED_PROXY"));
   assert.ok(productionConfigurationIssues({ ...good, MEDIA_STORAGE: "local" }).includes("PRIVATE_R2"));
   assert.ok(productionConfigurationIssues({ ...good, EMAIL_PROVIDER: "mailpit" }).includes("VERIFIED_RESEND"));

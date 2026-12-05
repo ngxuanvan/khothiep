@@ -78,6 +78,11 @@ chọn duy nhất. Cả hai profile giữ TLS; production dùng DB `khothiep_pro
 role `khothiep_app` và migration role `khothiep_migrate`. Wrapper mới còn kiểm tra
 danh tính server/role/owner trước khi áp migration. Chưa chạy trên VPS.
 
+Với cluster riêng `16/khothiep`, đặt `SELF_HOSTED_DB_PROFILE=khothiep-16-5433`
+cùng `DEPLOYMENT_MODE=self-hosted` ở runtime và operator migration. Cả URL và
+danh tính server trong preflight phải khớp `127.0.0.1:5433`. Port 5432 trên VPS
+thuộc Tradon. Xem runbook VPS cho TLS, HBA và backup riêng.
+
 Chọn managed PostgreSQL có TLS, backup/PITR và pooler. Runtime và DB nên cùng
 region hoặc gần nhau, đo latency trước khi chọn. Chưa tạo database production.
 
