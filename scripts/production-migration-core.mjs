@@ -14,7 +14,7 @@ export async function runProductionMigration({ mode, env, readIdentity, apply })
     return { directConnectionConfigured: true, applied: false, error: "APPROVAL_REQUIRED" };
   }
   try {
-    assertMigrationDatabaseIdentity(await readIdentity(url));
+    assertMigrationDatabaseIdentity(await readIdentity(url), env);
   } catch { return { directConnectionConfigured: true, applied: false, error: "DATABASE_IDENTITY" }; }
   try {
     const applied = await apply(url);

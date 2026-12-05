@@ -1,4 +1,5 @@
 import { validateProductionDatabaseUrl } from "./production-database-policy.ts";
+import { nginxProxyConfigured } from "./proxy-policy.ts";
 
 export function productionOrigin(env: NodeJS.ProcessEnv = process.env): string {
   try {
@@ -32,6 +33,7 @@ export function productionConfigurationIssues(env: NodeJS.ProcessEnv = process.e
   if (env.MEDIA_STORAGE !== "r2" || !/^[a-f0-9]{32}$/.test(env.R2_ACCOUNT_ID ?? "") ||
       !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env.R2_BUCKET ?? "") || !env.R2_ACCESS_KEY_ID?.trim() || !env.R2_SECRET_ACCESS_KEY?.trim()) issues.push("PRIVATE_R2");
   if (env.EMAIL_PROVIDER !== "resend" || !env.RESEND_API_KEY || !env.EMAIL_FROM || !env.RESEND_DOMAIN_ID || env.RESEND_DOMAIN_VERIFIED !== "true") issues.push("VERIFIED_RESEND");
-  if (env.TRUSTED_PROXY !== "vercel" && env.TRUSTED_PROXY !== "cloudflare") issues.push("TRUSTED_PROXY");
+  if (env.DEPLOYMENT_MODE === "self-hosted" ? !nginxProxyConfigured(env) :
+    env.TRUSTED_PROXY !== "vercel" && env.TRUSTED_PROXY !== "cloudflare") issues.push("TRUSTED_PROXY");
   return issues;
 }

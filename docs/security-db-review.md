@@ -7,6 +7,9 @@ loopback, trusted Nginx, health endpoint, systemd hoặc thay đổi UI vào PR 
 PR #7 tiếp tục từ chối loopback; profile VPS sẽ được review riêng ở PR #8.
 Không thay Prisma schema, dependencies, database hoặc cấu hình VPS.
 
+Đoạn trên ghi nhận phạm vi khi PR #7 merge. PR #8 sau đó bổ sung profile VPS rõ
+ràng, tiếp tục dùng cùng TLS/DB identity guard và giữ toàn bộ regression tests.
+
 Prisma 6 native connector chỉ nhận `sslmode=require` để bắt buộc TLS; các mode
 libpq verify-ca/verify-full không được dùng thay thế vì có thể về prefer.
 `sslaccept=strict` phải khai báo rõ, không dựa vào default accept_invalid_certs.

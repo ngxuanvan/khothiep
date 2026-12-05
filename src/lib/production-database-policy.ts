@@ -34,7 +34,8 @@ export function validateProductionDatabaseUrl(
 ) {
   try {
     const url = new URL(value);
-    if (env.DEPLOYMENT_MODE && env.DEPLOYMENT_MODE !== "managed") throw new Error();
+    if (env.DEPLOYMENT_MODE && !["managed", "self-hosted"].includes(env.DEPLOYMENT_MODE)) throw new Error();
+    const selfHosted = env.DEPLOYMENT_MODE === "self-hosted";
     const role = purpose === "runtime" ? PRODUCTION_RUNTIME_ROLE : PRODUCTION_MIGRATION_ROLE;
     if (!["postgres:", "postgresql:"].includes(url.protocol) || url.hash || !url.password ||
         decodeURIComponent(url.username) !== role || decodeURIComponent(url.pathname) !== `/${PRODUCTION_DATABASE}` ||
@@ -48,12 +49,16 @@ export function validateProductionDatabaseUrl(
     }
     if (url.searchParams.has("schema") && url.searchParams.get("schema") !== "public") throw new Error();
     if (url.searchParams.has("pgbouncer") && !["true", "false"].includes(url.searchParams.get("pgbouncer")!)) throw new Error();
-    if (purpose === "migration" && url.searchParams.get("pgbouncer") === "true") throw new Error();
+    if ((selfHosted || purpose === "migration") && url.searchParams.get("pgbouncer") === "true") throw new Error();
     for (const [key, max] of [["connection_limit", 10], ["pool_timeout", 60], ["connect_timeout", 30], ["statement_cache_size", 1000]] as const) {
       const n = url.searchParams.get(key);
       if (n !== null && (!/^\d+$/.test(n) || Number(n) > max || Number(n) < (key === "statement_cache_size" ? 0 : 1))) throw new Error();
     }
-    if (!url.hostname || loopbackHost(url.hostname)) {
+    if (selfHosted) {
+      // Exact IPv4 loopback + fixed local port: no DNS aliases, URI host overrides,
+      // sockets, remote IPs, or alternate clusters hidden behind a hostname.
+      if (url.hostname !== "127.0.0.1" || (url.port || "5432") !== "5432" || !url.searchParams.has("connection_limit")) throw new Error();
+    } else if (!url.hostname || loopbackHost(url.hostname)) {
       throw new Error();
     }
     return url;
@@ -92,12 +97,13 @@ export interface MigrationDatabaseIdentity {
   serverPort: number | null;
 }
 
-export function assertMigrationDatabaseIdentity(identity: MigrationDatabaseIdentity) {
+export function assertMigrationDatabaseIdentity(identity: MigrationDatabaseIdentity, env: NodeJS.ProcessEnv = process.env) {
   if (identity.database !== PRODUCTION_DATABASE || identity.role !== PRODUCTION_MIGRATION_ROLE ||
       identity.sessionRole !== PRODUCTION_MIGRATION_ROLE || identity.databaseOwner !== PRODUCTION_MIGRATION_ROLE ||
       identity.superuser !== false || identity.createDatabase !== false || identity.createRole !== false ||
       identity.replication !== false || identity.bypassRls !== false || identity.recovery !== false ||
-      identity.readOnly !== false || identity.tls !== true) {
+      identity.readOnly !== false || identity.tls !== true ||
+      (env.DEPLOYMENT_MODE === "self-hosted" && (identity.serverAddress !== "127.0.0.1" || identity.serverPort !== 5432))) {
     throw new ProductionDatabaseError();
   }
 }
