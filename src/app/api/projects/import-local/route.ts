@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
     const ownerId = await requireApiUserId();
-    assertRateLimit(`${ownerId}:projects:import`, 6);
+    await assertRateLimit(`${ownerId}:projects:import`, 6);
     const input = importDraftsSchema.parse(await readBoundedJson(request));
 
     if (input.drafts.some((draft) => !getTemplateBySlug(draft.templateSlug))) {

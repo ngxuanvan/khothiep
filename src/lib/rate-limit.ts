@@ -1,21 +1,6 @@
-interface RateBucket {
-  count: number;
-  resetAt: number;
-}
+import { assertPublicRateLimit } from "./public-rate-limit";
 
-const buckets = new Map<string, RateBucket>();
-
-export function assertRateLimit(key: string, limit = 30, windowMs = 60_000) {
-  const now = Date.now();
-  const current = buckets.get(key);
-  if (!current || current.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return;
-  }
-  if (current.count >= limit) {
-    const error = new Error("Bạn thao tác quá nhanh. Vui lòng thử lại sau.");
-    error.name = "RateLimitError";
-    throw error;
-  }
-  current.count += 1;
+export async function assertRateLimit(key: string, limit = 30, windowMs = 60_000) {
+  // Shared by all application instances; a cold start cannot reset the limit.
+  await assertPublicRateLimit({ action: "account-api", key, limit, windowMs });
 }

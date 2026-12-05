@@ -17,7 +17,7 @@ interface ProjectRouteContext {
 export async function GET(_request: Request, { params }: ProjectRouteContext) {
   try {
     const ownerId = await requireApiUserId();
-    assertRateLimit(`${ownerId}:projects:read`, 90);
+    await assertRateLimit(`${ownerId}:projects:read`, 90);
     const { id } = await params;
     const project = await prismaProjectRepository.findOwned(ownerId, id);
     if (!project) return Response.json({ error: "Không tìm thấy thiệp." }, { status: 404 });
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, { params }: ProjectRouteContext) {
   try {
     assertSameOrigin(request);
     const ownerId = await requireApiUserId();
-    assertRateLimit(`${ownerId}:projects:update`, 60);
+    await assertRateLimit(`${ownerId}:projects:update`, 60);
     const { id } = await params;
     const input = updateProjectSchema.parse(await readBoundedJson(request));
     const project = await updateOwnedProject(ownerId, id, input, prismaProjectRepository);
@@ -45,7 +45,7 @@ export async function DELETE(request: Request, { params }: ProjectRouteContext) 
   try {
     assertSameOrigin(request);
     const ownerId = await requireApiUserId();
-    assertRateLimit(`${ownerId}:projects:delete`, 10);
+    await assertRateLimit(`${ownerId}:projects:delete`, 10);
     const { id } = await params;
     const input = deleteProjectSchema.parse(await readBoundedJson(request));
     await deleteOwnedProject(

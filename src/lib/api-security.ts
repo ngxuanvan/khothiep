@@ -7,7 +7,7 @@ import {
 import { requireSessionUserId } from "@/lib/wedding-project-service";
 import { ProjectServiceError } from "@/lib/wedding-project-service";
 import { ZodError } from "zod";
-import { MediaStorageConfigurationError } from "@/lib/media-storage";
+import { MediaStorageConfigurationError, MediaStorageOperationError } from "@/lib/media-storage";
 import { MediaValidationError } from "@/lib/media-validation";
 import { effectiveProjectStatus } from "@/lib/public-invitation";
 import type { WeddingProjectStatus } from "@prisma/client";
@@ -24,6 +24,9 @@ export async function requireApiUserId() {
 }
 
 export function apiErrorResponse(error: unknown) {
+  if (error instanceof MediaStorageOperationError) {
+    return Response.json({ error: error.message }, { status: error.code === "NOT_FOUND" ? 404 : error.code === "REFERENCED" ? 409 : 503, headers: { "Cache-Control": "private, no-store" } });
+  }
   if (error instanceof ApiRequestError) {
     return Response.json({ error: error.message }, { status: error.status });
   }

@@ -3,6 +3,8 @@ import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { productionOrigin, safeAuthRedirect } from "@/lib/deployment-policy";
+import { reportOperationalFailure } from "@/lib/operational-events";
 import {
   AUTH_SESSION_MAX_AGE_SECONDS,
   authSessionCookie,
@@ -22,6 +24,10 @@ export const authProviderState = {
 } as const;
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  debug: false,
+  logger: {
+    error() { reportOperationalFailure("authentication_failed"); },
+  },
   adapter: PrismaAdapter(prisma),
   session: { strategy: "database", maxAge: AUTH_SESSION_MAX_AGE_SECONDS },
   cookies: { sessionToken: authSessionCookie },
@@ -48,31 +54,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     : [],
   callbacks: {
     redirect({ url, baseUrl }) {
-      const canonicalBaseUrl = localAuthBaseUrl ?? baseUrl;
-
-      if (url.startsWith("/")) {
-        return new URL(url, canonicalBaseUrl).toString();
-      }
-
-      try {
-        const redirectUrl = new URL(url);
-        const detectedBaseUrl = new URL(baseUrl);
-        const canonicalUrl = new URL(canonicalBaseUrl);
-
-        if (
-          redirectUrl.origin === detectedBaseUrl.origin ||
-          redirectUrl.origin === canonicalUrl.origin
-        ) {
-          return new URL(
-            `${redirectUrl.pathname}${redirectUrl.search}${redirectUrl.hash}`,
-            canonicalUrl,
-          ).toString();
-        }
-      } catch {
-        return canonicalBaseUrl;
-      }
-
-      return canonicalBaseUrl;
+      return safeAuthRedirect(url, baseUrl, process.env.NODE_ENV === "production" ? productionOrigin() : localAuthBaseUrl ?? baseUrl);
     },
     session({ session, user }) {
       if (session.user) {

@@ -12,7 +12,6 @@ const navigation = [
   { label: "Màn hình LED", href: "/man-hinh-led" },
   { label: "Slide ảnh", href: "/slide-anh-cuoi" },
   { label: "Cách tạo", href: "/#cach-tao" },
-  { label: "Tính năng", href: "/#tinh-nang" },
   { label: "Bảng giá", href: "/bang-gia" },
 ];
 
@@ -124,7 +123,7 @@ export function SiteHeader() {
   useEffect(() => {
     if (pathname !== "/") return;
 
-    const sectionIds = ["tinh-nang", "cach-tao"];
+    const sectionIds = ["cach-tao"];
     const elements = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);

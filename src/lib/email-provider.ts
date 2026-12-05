@@ -1,3 +1,5 @@
+import { reportOperationalFailure } from "./operational-events.ts";
+
 interface OtpEmail {
   to: string;
   code: string;
@@ -46,13 +48,39 @@ export function getLocalMailpitUrl() {
 export function isEmailDeliveryConfigured() {
   const provider = configuredProvider();
   if (provider === "resend") {
-    return Boolean(
+    const configured = Boolean(
       process.env.RESEND_API_KEY &&
         process.env.EMAIL_FROM,
     );
+    return configured && (process.env.NODE_ENV !== "production" || Boolean(
+      process.env.RESEND_DOMAIN_VERIFIED === "true" &&
+      /^[a-f0-9-]{36}$/i.test(process.env.RESEND_DOMAIN_ID ?? "") && senderDomain(),
+    ));
   }
   if (provider === "mailpit") return Boolean(getLocalMailpitUrl());
   return false;
+}
+
+function senderDomain() {
+  const from = process.env.EMAIL_FROM ?? "";
+  if (/[\r\n]/.test(from)) return undefined;
+  const domain = /(?:^|<)[^\s<>@]+@([a-z0-9.-]+)>?$/i.exec(from.trim())?.[1]?.toLowerCase();
+  if (!domain || domain === "resend.dev" || /\.(example|invalid|test|local)$/.test(domain)) return undefined;
+  return domain;
+}
+
+async function assertVerifiedProductionDomain() {
+  if (process.env.NODE_ENV !== "production") return;
+  if (!isEmailDeliveryConfigured()) throw new EmailDeliveryError();
+  const response = await fetch(`https://api.resend.com/domains/${process.env.RESEND_DOMAIN_ID}`, {
+    headers: { Authorization: `Bearer ${process.env.RESEND_DOMAIN_VERIFY_API_KEY || process.env.RESEND_API_KEY}` },
+    cache: "no-store", signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new EmailDeliveryError();
+  const domain = await response.json();
+  if (domain.status !== "verified" || domain.name?.toLowerCase() !== senderDomain() || domain.capabilities?.sending !== "enabled") {
+    throw new EmailDeliveryError();
+  }
 }
 
 function otpEmailContent(code: string, expiresInMinutes: number) {
@@ -64,6 +92,7 @@ function otpEmailContent(code: string, expiresInMinutes: number) {
 }
 
 async function sendWithResend({ to, code, expiresInMinutes }: OtpEmail) {
+  await assertVerifiedProductionDomain();
   const content = otpEmailContent(code, expiresInMinutes);
 
   const response = await fetch("https://api.resend.com/emails", {
@@ -108,10 +137,14 @@ async function sendWithLocalMailpit({ to, code, expiresInMinutes }: OtpEmail) {
 }
 
 export async function sendOtpEmail(input: OtpEmail) {
-  if (!isEmailDeliveryConfigured()) throw new EmailDeliveryError();
-
-  const provider = configuredProvider();
-  if (provider === "resend") return sendWithResend(input);
-  if (provider === "mailpit") return sendWithLocalMailpit(input);
-  throw new EmailDeliveryError();
+  try {
+    if (!isEmailDeliveryConfigured() || !/^\d{6}$/.test(input.code) || input.expiresInMinutes !== 5) throw new EmailDeliveryError();
+    const provider = configuredProvider();
+    if (provider === "resend") return await sendWithResend(input);
+    if (provider === "mailpit") return await sendWithLocalMailpit(input);
+    throw new EmailDeliveryError();
+  } catch {
+    reportOperationalFailure("email_delivery_failed");
+    throw new EmailDeliveryError();
+  }
 }

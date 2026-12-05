@@ -22,7 +22,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     assertSameOrigin(request);
     const ownerId = await requireApiUserId();
-    assertRateLimit(`${ownerId}:publishing:update`, 30);
+    await assertRateLimit(`${ownerId}:publishing:update`, 30);
     const { id } = await context.params;
     const input = publishingActionSchema.parse(await readBoundedJson(request));
     const project = await updatePublishing({ ownerId, projectId: id, ...input });

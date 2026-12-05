@@ -77,8 +77,9 @@ export async function uploadOwnedMedia(input: {
   const storageKey = `${ownerId}/${projectId}/${randomUUID()}.${prepared.extension}`;
 
   await writeMediaObject(storageKey, prepared.buffer);
+  let created;
   try {
-    const created = await prisma.$transaction(async (transaction) => {
+    created = await prisma.$transaction(async (transaction) => {
       if (replacement) {
         await transaction.mediaAsset.deleteMany({
           where: { id: replacement.id, ownerId, projectId },
@@ -100,12 +101,14 @@ export async function uploadOwnedMedia(input: {
         },
       });
     });
-    if (replacement) await deleteMediaObject(replacement.storageKey);
-    return created;
   } catch (error) {
-    await deleteMediaObject(storageKey);
+    await deleteMediaObject(storageKey).catch(() => {});
     throw error;
   }
+  // Cleanup of an old object must not roll back a committed upload. The storage
+  // facade logs a sanitized failure; the orphan inventory can detect leftovers.
+  if (replacement) await deleteMediaObject(replacement.storageKey).catch(() => {});
+  return created;
 }
 
 export async function deleteOwnedMedia(ownerId: string, projectId: string, assetId: string) {
@@ -123,7 +126,7 @@ export async function deleteOwnedMedia(ownerId: string, projectId: string, asset
       if (next) await transaction.mediaAsset.update({ where: { id: next.id }, data: { kind: "COVER" } });
     }
   });
-  await deleteMediaObject(asset.storageKey);
+  await deleteMediaObject(asset.storageKey).catch(() => {});
 }
 
 export async function setOwnedCover(ownerId: string, projectId: string, assetId: string) {
