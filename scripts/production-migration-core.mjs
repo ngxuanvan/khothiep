@@ -9,7 +9,7 @@ export async function runProductionMigration({ mode, env, readIdentity, apply })
     validateProductionDatabaseUrl(url, "migration", env);
   } catch { return { directConnectionConfigured: false, applied: false, error: "DATABASE_POLICY" }; }
   // --check is strictly offline: no DB connection, even with approval set.
-  if (mode === "--check") return { directConnectionConfigured: true, applied: false };
+  if (mode === "--check") return { directConnectionConfigured: true, checkMode: "offline-policy", databaseConnectivityVerified: false, identityVerified: false, applied: false };
   if (mode !== "--apply" || env.PRODUCTION_MIGRATION_APPROVED !== "true") {
     return { directConnectionConfigured: true, applied: false, error: "APPROVAL_REQUIRED" };
   }

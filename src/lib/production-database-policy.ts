@@ -97,7 +97,7 @@ export interface MigrationDatabaseIdentity {
   serverPort: number | null;
 }
 
-export function assertMigrationDatabaseIdentity(identity: MigrationDatabaseIdentity, env: NodeJS.ProcessEnv) {
+export function assertMigrationDatabaseIdentity(identity: MigrationDatabaseIdentity, env: NodeJS.ProcessEnv = process.env) {
   if (identity.database !== PRODUCTION_DATABASE || identity.role !== PRODUCTION_MIGRATION_ROLE ||
       identity.sessionRole !== PRODUCTION_MIGRATION_ROLE || identity.databaseOwner !== PRODUCTION_MIGRATION_ROLE ||
       identity.superuser !== false || identity.createDatabase !== false || identity.createRole !== false ||

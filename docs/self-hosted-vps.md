@@ -6,10 +6,10 @@ migration/schema mới. Không gọi đây là production ready khi CI xanh.
 
 ## 1. Phạm vi và baseline
 
-Branch này dựa trên head Sprint 9 `969db72`, vì main chưa chứa R2/production
-policy. PR Sprint 9 #7 vẫn phải được review riêng; không merge tự động. PR mới
-vào main sẽ gồm các commit Sprint 9 cho tới khi baseline đó được hợp nhất. Sau
-squash merge #7 cần đối chiếu lại diff/CI, không force push hoặc bỏ review.
+Branch ban đầu dựa trên head Sprint 9 `969db72`. Sau review và sửa hai blocker,
+PR #7 đã squash-merge tại `007c24b`. Main mới được merge thông thường vào branch
+PR #8, giữ nguyên lịch sử và các regression tests bảo mật. Diff so với main chỉ
+còn phần self-hosted; không force push hoặc bỏ review. Chưa deploy VPS.
 
 Giữ nguyên Next.js 16, Auth.js v5 database sessions, Prisma 6 và các policy media,
 OTP, RSVP, lời chúc. Node mặc định của repo là 24; CI kiểm tra thêm Node 22. Trước
@@ -262,7 +262,7 @@ injectable; không có production migration và không kết nối VPS.
 
 ### Kết quả kiểm tra source ngày 05/12/2026
 
-- 88/88 tests đạt; lint, TypeScript, production build và diff check đạt trên
+- 95/95 tests đạt sau đồng bộ main; lint, TypeScript, production build và diff check đạt trên
   Node 24.22.1 local. CI chạy lại cùng bộ kiểm tra cho Node 22 và 24 trên PR.
 - Production server thử nghiệm chỉ bind Mac loopback 3100, health HTTP 200 và
   no-store; script healthcheck trả alive=true. Request OTP thiếu/sai hop token

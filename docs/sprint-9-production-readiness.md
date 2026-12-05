@@ -68,6 +68,10 @@ object vẫn có thể đang được DB sử dụng. Không tự đặt TTL cho
 
 ## 3. PostgreSQL production, pooling và migration
 
+Security update: xem [PostgreSQL security review](security-db-review.md). Production
+Prisma 6 bắt buộc sslmode=require&sslaccept=strict, DB/roles riêng và identity
+preflight trước migration. --check là offline-policy, không xác minh kết nối thật.
+
 Profile VPS với PostgreSQL/Nginx hiện có được mô tả riêng trong
 [Self-hosted VPS](self-hosted-vps.md). Hướng managed bên dưới không còn là lựa
 chọn duy nhất. Cả hai profile giữ TLS; production dùng DB `khothiep_prod`, runtime
