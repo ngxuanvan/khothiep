@@ -1,3 +1,5 @@
+import { validateProductionDatabaseUrl } from "./production-database-policy.ts";
+
 export function productionOrigin(env: NodeJS.ProcessEnv = process.env): string {
   try {
     const url = new URL(env.AUTH_URL ?? "");
@@ -25,9 +27,7 @@ export function productionConfigurationIssues(env: NodeJS.ProcessEnv = process.e
   if (!env.AUTH_OTP_SECRET || env.AUTH_OTP_SECRET.length < 32 || env.AUTH_OTP_SECRET === env.AUTH_SECRET) issues.push("AUTH_OTP_SECRET");
   if (!env.AUTH_GOOGLE_ID || !env.AUTH_GOOGLE_SECRET) issues.push("GOOGLE_OAUTH");
   try {
-    const url = new URL(env.DATABASE_URL ?? "");
-    if (!["postgresql:", "postgres:"].includes(url.protocol) || ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
-        !["require", "verify-ca", "verify-full"].includes(url.searchParams.get("sslmode") ?? "")) throw new Error();
+    validateProductionDatabaseUrl(env.DATABASE_URL ?? "", "runtime", env);
   } catch { issues.push("DATABASE_URL_TLS"); }
   if (env.MEDIA_STORAGE !== "r2" || !/^[a-f0-9]{32}$/.test(env.R2_ACCOUNT_ID ?? "") ||
       !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env.R2_BUCKET ?? "") || !env.R2_ACCESS_KEY_ID?.trim() || !env.R2_SECRET_ACCESS_KEY?.trim()) issues.push("PRIVATE_R2");

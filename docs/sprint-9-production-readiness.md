@@ -68,6 +68,10 @@ object vẫn có thể đang được DB sử dụng. Không tự đặt TTL cho
 
 ## 3. PostgreSQL production, pooling và migration
 
+Security update: xem [PostgreSQL security review](security-db-review.md). Production
+Prisma 6 bắt buộc sslmode=require&sslaccept=strict, DB/roles riêng và identity
+preflight trước migration. --check là offline-policy, không xác minh kết nối thật.
+
 Chọn managed PostgreSQL có TLS, backup/PITR và pooler. Runtime và DB nên cùng
 region hoặc gần nhau, đo latency trước khi chọn. Chưa tạo database production.
 
