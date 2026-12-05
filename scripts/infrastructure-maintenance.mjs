@@ -1,10 +1,13 @@
 import { PrismaClient } from "@prisma/client";
 import { maintainExpiredMetadata, inspectOrphanMedia } from "../src/lib/infrastructure-lifecycle.ts";
 import { getMediaStorageProvider } from "../src/lib/media-storage.ts";
+import { validateProductionDatabaseUrl } from "../src/lib/production-database-policy.ts";
 
 const mode = process.argv[2] ?? "--dry-run";
 if (!["--dry-run", "--apply-metadata", "--inventory-media"].includes(mode)) throw new Error("Unsupported maintenance mode");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_NOT_CONFIGURED");
+// Maintenance must not bypass the runtime target policy by constructing Prisma directly.
+if (process.env.NODE_ENV === "production") validateProductionDatabaseUrl(process.env.DATABASE_URL, "runtime", process.env);
 const prisma = new PrismaClient({ log: [] });
 const predicate = cutoff => ({ expiresAt: { lte: cutoff } });
 const repository = {

@@ -68,6 +68,12 @@ object vẫn có thể đang được DB sử dụng. Không tự đặt TTL cho
 
 ## 3. PostgreSQL production, pooling và migration
 
+Profile VPS với PostgreSQL/Nginx hiện có được mô tả riêng trong
+[Self-hosted VPS](self-hosted-vps.md). Hướng managed bên dưới không còn là lựa
+chọn duy nhất. Cả hai profile giữ TLS; production dùng DB `khothiep_prod`, runtime
+role `khothiep_app` và migration role `khothiep_migrate`. Wrapper mới còn kiểm tra
+danh tính server/role/owner trước khi áp migration. Chưa chạy trên VPS.
+
 Chọn managed PostgreSQL có TLS, backup/PITR và pooler. Runtime và DB nên cùng
 region hoặc gần nhau, đo latency trước khi chọn. Chưa tạo database production.
 
