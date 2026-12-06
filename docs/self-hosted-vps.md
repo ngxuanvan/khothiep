@@ -18,13 +18,14 @@ riêng cho KhoThiệp; không thay Node/PM2 của Tradon hoặc sửa symlink h�
 
 ## 2. PostgreSQL và ngăn chọn nhầm database
 
-| Mục | Giá trị được phép trong profile VPS |
+| Mục | Giá trị được phép cho cluster riêng trên VPS |
 | --- | --- |
 | `DEPLOYMENT_MODE` | `self-hosted`, khai báo rõ ràng |
+| `SELF_HOSTED_DB_PROFILE` | `khothiep-16-5433`, khai báo ở cả runtime và operator migration |
 | `DATABASE_URL` | `khothiep_prod`, role `khothiep_app` |
 | `DIRECT_DATABASE_URL` | `khothiep_prod`, role `khothiep_migrate` |
 | `DIRECT_URL` | Alias; đặt cùng lúc phải giống hệt `DIRECT_DATABASE_URL` |
-| Host/port | Chính xác `127.0.0.1:5432`, không hostname/socket/host override |
+| Host/port | Chính xác `127.0.0.1:5433`, port phải có trong URL |
 | TLS | `sslmode=require&sslaccept=strict`; không chấp nhận invalid cert |
 | Pool | `connection_limit` bắt buộc, 1–10; khởi điểm runtime 5, migration 1 |
 
@@ -33,6 +34,14 @@ runtime URL local vào production. URL production phải có mật khẩu đã p
 encode đúng. Không cho query override host/user/db/options, query trùng, schema
 ngoài public, `pgbouncer=true` ở profile VPS hoặc migration. `pool_timeout` 1–60,
 `connect_timeout` 1–30, `statement_cache_size` 0–1000 nếu khai báo.
+
+Trên VPS này, PostgreSQL **16/main của Tradon dùng port 5432**. KhoThiệp dùng
+cluster **16/khothiep trên port 5433**, với data directory, HBA, certificate và
+dịch vụ riêng. Giữ nguyên cấu hình và quyền của Tradon. Next.js vẫn bind
+`127.0.0.1:3100`. Profile `khothiep-16-5433` từ chối port 5432, port bị bỏ trống
+và mọi endpoint khác. Các cấu hình self-hosted cũ tiếp tục dùng 5432 khi biến
+profile không được đặt. Giá trị trống, không nhận diện được hoặc đặt profile
+ngoài `DEPLOYMENT_MODE=self-hosted` đều bị từ chối.
 
 Prisma 6 native connector khác libpq: chỉ hỗ trợ sslmode disable/prefer/require.
 `verify-ca`/`verify-full` có thể fallback về prefer, nên bị từ chối. `sslaccept`
@@ -57,16 +66,14 @@ kết nối DB, không có bypass theo pha build.
   các bảng ứng dụng và USAGE/SELECT sequences; không DDL/TRUNCATE hoặc membership
   sang migration role. Default privileges phải do chính migration owner đặt cho
   bảng/sequences tương lai. Không cấp runtime quyền đọc database Tradon.
-- PostgreSQL có quyền CONNECT mặc định cho PUBLIC ở cấp database. Muốn cách ly
-  hai ứng dụng hoàn toàn phải review quyền CONNECT/pg_hba hiện có và giới hạn
-  **role KhoThiệp mới** vào đúng DB; không sửa role/grants/config Tradon một cách
-  tự động. Chỉ DB name check trong code không thay thế ACL phía PostgreSQL.
-- Kiểm tra TLS hiện có bằng metadata, không đổi server certificate/config chung
-  khi chưa đánh giá Tradon. Nếu CA riêng, cấp CA tin cậy cho client, kiểm chứng
-  tham số Prisma 6 `sslcert`; không dùng `sslaccept=accept_invalid_certs`. Nếu TLS
-  hiện tại chưa phù hợp, dừng để chốt phương án thay vì bỏ TLS cho loopback.
-  Certificate phải xác minh được cho địa chỉ `127.0.0.1` dùng trong URL; không
-  giả định certificate mặc định Ubuntu đáp ứng điều kiện này.
+- Trong cluster KhoThiệp, thu hồi CONNECT/TEMP của PUBLIC trên DB ứng dụng.
+  HBA riêng chỉ cho hai role KhoThiệp vào đúng DB qua TLS ở IPv4 loopback và
+  dành socket quản trị cho operator của cluster. Kiểm tra từ chối non-TLS,
+  role hoặc database sai trước khi mở app. Giữ nguyên HBA/ACL của Tradon.
+- Dùng server certificate riêng của cluster với SAN IP `127.0.0.1`. Giữ private
+  key của CA ngoài VPS, giới hạn server private key cho owner cluster và đưa
+  CA công khai vào URL Prisma qua `sslcert`. Kiểm tra strict TLS trước migration
+  và khi xoay chứng chỉ. Giữ nguyên certificate của Tradon.
 - Một Prisma singleton/pool mỗi process, không có pooler bổ sung bắt buộc. Tính
   budget tổng cả Tradon + KhoThiệp + migration/backup/admin trước khi bật service;
   không thay `max_connections` hoặc thêm PgBouncer trong bước source này.
@@ -79,11 +86,16 @@ operator phải nạp file môi trường riêng qua công cụ quản trị an 
 environment hoặc đưa URL vào argv/history. `--check` vẫn offline khi cờ approval
 được đặt.
 
+Nạp cùng profile `khothiep-16-5433` trong môi trường operator. `--check` trả
+`databaseConnectivityVerified=false` và `identityVerified=false`. Đây là kết
+quả kiểm tra cấu hình, chưa xác nhận kết nối tới cluster 5433.
+
 Chỉ sau phê duyệt migration cụ thể + backup/restore drill: wrapper `--apply` cần
 `PRODUCTION_MIGRATION_APPROVED=true`. Trước `prisma migrate deploy`, nó kết nối
 read-only bằng migration role để đối chiếu current_database/current_user/
 session_user, owner DB, flags đặc quyền, TLS phiên hiện tại, server IP/port,
-primary/read-write. Sai/lỗi đều dừng, chỉ trả mã lỗi đã lọc. Không in raw lỗi
+primary/read-write. Với profile cluster riêng, IP/port thực tế phải là
+`127.0.0.1:5433`. Sai/lỗi đều dừng, chỉ trả mã lỗi đã lọc. Không in raw lỗi
 Prisma. Không tự tạo DB, không shadow DB, không reset/db push/seed.
 
 DB privileges, schema ownership và migrations vẫn cần DBA review trước lần
@@ -249,6 +261,11 @@ tầng tương lai phải có backup Tradon mới, checksum và kết quả rest
 dự án duyệt; backup chỉ trên cùng VPS chưa đủ. KhoThiệp cần backup DB + manifest
 media + bản sao object mã hóa ngoài VPS, retention/RPO/RTO được phê duyệt riêng.
 Không tự tạo bucket hoặc xóa backup cũ.
+
+Backup KhoThiệp phải chọn rõ cluster 5433 và database `khothiep_prod` với
+credential backup riêng. Kiểm tra danh tính đích trước khi dump, lưu archive
+và checksum tách khỏi backup Tradon, rồi diễn tập restore vào môi trường mới
+được cách ly. Giữ lịch backup và rollback của Tradon độc lập.
 
 Release rollback: giữ release trước, chỉ đổi service/symlink KhoThiệp khi được
 duyệt; schema additive tương thích ngược. Không down-migrate hoặc restore đè DB.
